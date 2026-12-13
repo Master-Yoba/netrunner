@@ -1,6 +1,6 @@
 name: CI
 
-# Actions minutes are limited, so CI runs in two tiers:
+# CI runs in two tiers to keep pull-request feedback fast:
 # - fast (synthetic content, about 6 minutes): ready-for-review pull requests.
 # - full (official content: repository gate, Godot client smokes, benchmark
 #   smoke, save/resume): pushes to main or dev, and pull requests labelled
