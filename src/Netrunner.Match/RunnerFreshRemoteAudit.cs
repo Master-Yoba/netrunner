@@ -169,13 +169,23 @@ public static class RunnerFreshRemoteAudit
         {
             PlayerSide actor = before.GetPlayer(recorded.Submission.Actor).Side;
 
-            // The Corp roots a card in a remote this turn: remember it for the next Runner turn's check. A ServerRoot
-            // destination is never ICE, and the new-remote or existing-server target must be a remote (an upgrade aimed
-            // at a central server's root is not a remote opportunity).
-            if (actor == PlayerSide.Corp
-                && chosen.Parameters is InstallCardParameters { FinalizeSelection: true, DestinationKind: InstallDestinationKind.ServerRoot } install
-                && RootServer(after, install.CardId) is { Kind: ServerKind.Remote })
-                _pending.Add(new(install.CardId, recorded.Sequence, before.Turn.TurnNumber));
+            // Any card newly entering a remote's root during the Corp's turn (basic install, behavior-choice install
+            // such as Off the Books, or card-effect install) is remembered for the next Runner turn's check.
+            if (before.Turn.ActiveSide == PlayerSide.Corp)
+            {
+                foreach (ZoneState afterZone in after.Zones)
+                {
+                    if (afterZone.Kind != ZoneKind.ServerRoot || afterZone.ServerId is not { } serverId) continue;
+                    if (after.Servers.FirstOrDefault(entry => entry.Id == serverId) is not { Kind: ServerKind.Remote }) continue;
+                    foreach (CardInstanceId cardId in afterZone.CardIds)
+                    {
+                        if (_pending.Any(entry => entry.Card == cardId)) continue;
+                        CardInstanceState? beforeCard = before.Cards.FirstOrDefault(entry => entry.Id == cardId);
+                        if (beforeCard is not null && before.GetZone(beforeCard.ZoneId).Kind == ZoneKind.ServerRoot) continue;
+                        _pending.Add(new(cardId, recorded.Sequence, before.Turn.TurnNumber));
+                    }
+                }
+            }
 
             // A Runner turn just began; its first turn action is where the pending installs are checked.
             if (before.Turn.ActiveSide != PlayerSide.Runner && after.Turn.ActiveSide == PlayerSide.Runner)
@@ -243,8 +253,9 @@ public static class RunnerFreshRemoteAudit
                 if (zone.Kind != ZoneKind.ServerRoot || zone.ServerId is not { } placed) continue;
                 ServerState? server = before.Servers.FirstOrDefault(entry => entry.Id == placed);
                 if (server is not { Kind: ServerKind.Remote }) continue;
-                // Fresh and unadvanced: still there, face-down (unrezzed), and with no counters.
-                if (card.Rezzed || card.AdvancementCounters != 0) continue;
+                // Fresh and unadvanced: still there, face-down (unrezzed and not installed face-up, e.g. Sacrifice Zone
+                // Expansion), and with no counters.
+                if (card.Rezzed || card.FaceUp || card.AdvancementCounters != 0) continue;
 
                 int iceCount = features.Board.Servers.FirstOrDefault(entry => entry.Id == server.Id.Value)?.Ice.Length ?? 0;
                 RunForecast forecast = RunModel.Forecast(observation, _catalog, server.Id.Value, clicks);
@@ -282,10 +293,5 @@ public static class RunnerFreshRemoteAudit
         }
 
         private static string Deck(DeckRequest deck) => deck.PresetId ?? "custom";
-
-        private static ServerState? RootServer(GameState state, CardInstanceId id) => state.Zones
-            .FirstOrDefault(zone => zone.Kind == ZoneKind.ServerRoot && zone.CardIds.Contains(id)) is { ServerId: { } server }
-                ? state.Servers.FirstOrDefault(entry => entry.Id == server)
-                : null;
     }
 }

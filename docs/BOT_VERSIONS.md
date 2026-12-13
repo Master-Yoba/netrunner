@@ -2740,11 +2740,11 @@ resumes under [the bot plan](BOT_PLAN.md)'s next steps (19 October 2026).
   (0% in Ryo, 17.4/game).
 
 **Runner fresh-remote audit (`ai-fresh-remote`, Chiriboga T2 check):**
-- **Overall:** 2,071 fresh unadvanced remote opportunities across 400 games; **1,068 checked (51.6%)**; 770 agendas,
-  243 checked, 111 stolen.
-- **Bare remotes (0 ICE):** all 496/763 (**65.0%**); affordable (grip ≥ 3) **386/551 (70.1%)**.
-- **Iced remotes (1+ ICE):** all 572/1,308 (**43.7%**); affordable (grip ≥ 3) **378/628 (60.2%)**.
-- **Per Runner deck (affordable check rate):** Muslihat 70.5% (167/237), Ryo 71.4% (135/189), Loup 65.5% (144/220),
-  Zahya 65.3% (124/190), Tao 58.3% (102/175), Magdalene 54.8% (92/168).
-- **Verdict:** Runner v37 does **not** have chiriboga's T2 blind spot (70.1% affordable bare check rate vs. chiriboga's
+- **Overall:** 2,084 fresh unadvanced face-down remote opportunities across 400 games; **1,086 checked (52.1%)**; 752
+  agendas, 243 checked, 115 stolen.
+- **Bare remotes (0 ICE):** all 513/790 (**64.9%**); affordable (grip ≥ 3) **400/573 (69.8%)**.
+- **Iced remotes (1+ ICE):** all 573/1,294 (**44.3%**); affordable (grip ≥ 3) **376/626 (60.1%)**.
+- **Per Runner deck (affordable check rate):** Ryo 71.2% (136/191), Muslihat 70.0% (168/240), Zahya 66.0% (128/194),
+  Loup 65.5% (144/220), Tao 58.4% (104/178), Magdalene 54.5% (96/176).
+- **Verdict:** Runner v37 does **not** have chiriboga's T2 blind spot (69.8% affordable bare check rate vs. chiriboga's
   ~10–20%). No Runner T2 fix is needed; Startup 2026 ladders are safe to judge Corp N3 changes.
