@@ -189,6 +189,7 @@ public sealed class CorpCodexV20Tests
     [Theory]
     [InlineData(CorpHeuristicPolicy.V31, RuntimeCardClass.Agenda)]
     [InlineData(CorpHeuristicPolicy.V34, RuntimeCardClass.Ice)]
+    [InlineData(CorpHeuristicPolicy.V35, RuntimeCardClass.Ice)]
     public async Task TheScoringServerIsProtectedBeforeTheAgendaGoesIn(string version, RuntimeCardClass installs)
     {
         if (CardDataResource.EmbeddedMode != CardDataResource.OfficialMode) return;
@@ -207,6 +208,7 @@ public sealed class CorpCodexV20Tests
     [Theory]
     [InlineData(CorpHeuristicPolicy.V31, true)]
     [InlineData(CorpHeuristicPolicy.V34, false)]
+    [InlineData(CorpHeuristicPolicy.V35, false)]
     public async Task AFloodedHqDrawsNoMoreCards(string version, bool draws)
     {
         if (CardDataResource.EmbeddedMode != CardDataResource.OfficialMode) return;
