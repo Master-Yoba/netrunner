@@ -210,6 +210,23 @@ public sealed class AiLadderCommandTests
         Assert.Equal(JsonValueKind.Null, report.RootElement.GetProperty("gate").ValueKind);
     }
 
+    /// <summary>The gate uses the requested entrant order (first=baseline, second=candidate), even when reversed from EntrantOrder.</summary>
+    [Fact]
+    public void AGatePreservesRequestedBaselineAndCandidateOrder()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = CliCommands.Run(["ai-ladder", "--content", "developer", "--entrants", "contract,random",
+            "--deals", "2", "--bootstrap", "20", "--workers", "2", "--target", "score", "--json"], output, error);
+
+        Assert.True(exitCode is 0 or 1, error.ToString());
+        using JsonDocument report = JsonDocument.Parse(output.ToString());
+        JsonElement gate = report.RootElement.GetProperty("gate");
+        Assert.Equal("contract", gate.GetProperty("baseline").GetString());
+        Assert.Equal("random", gate.GetProperty("candidate").GetString());
+    }
+
     [Fact]
     public void ReviewRequiresAnExistingSessionDirectory()
     {
