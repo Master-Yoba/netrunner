@@ -89,8 +89,8 @@ proceed to N5 once N1–N4 are complete; do not add new open-ended research item
 - **N1. Startup 2026 baseline and Runner fresh-remote audit — DONE (13 December 2026).**
   - Recorded the 400-deal Startup 2026 Standard baseline in [BOT_VERSIONS.md](BOT_VERSIONS.md) (Corp 53.0% / Runner
     47.0%, 0 capped, 0 errors; `agenda-stolen-from-remote` 0.658/game; `ai-belief` above prior on every tier).
-  - Audited Runner v37 with the new `ai-fresh-remote` command: **70.1%** check rate on affordable bare fresh remotes
-    (386/551) and **60.2%** on affordable iced fresh remotes (378/628). No chiriboga T2 blind spot; no Runner T2 fix
+  - Audited Runner v37 with the new `ai-fresh-remote` command: **69.8%** check rate on affordable bare fresh remotes
+    (400/573) and **60.1%** on affordable iced fresh remotes (376/626). No chiriboga T2 blind spot; no Runner T2 fix
     needed before N2/N3.
   - Core Battle Box remains a harm guard beside System Gateway.
 - **N2. Target metric and guards on the ladder (chiriboga F11, refined by I2.2).**
