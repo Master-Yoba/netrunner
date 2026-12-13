@@ -30,8 +30,9 @@ public static partial class LlmBoardText
         {
             if (server.Kind == ServerKind.Remote && server.Ice.Count == 0 && server.Root.Count == 0) continue;
             string?[] ice = IceIds(server);
+            string note = ServerProtectionNote(server, view.Corp.Credits);
             text.AppendLine(CultureInfo.InvariantCulture,
-                $"  {name}: ICE [{string.Join(", ", server.Ice.Select((card, index) => Installed(view, card, ice[index], ice: true)))}] root [{string.Join(", ", server.Root.Select(card => Installed(view, card, card?.Id, ice: false)))}]");
+                $"  {name}: ICE [{string.Join(", ", server.Ice.Select((card, index) => Installed(view, card, ice[index], ice: true)))}] root [{string.Join(", ", server.Root.Select(card => Installed(view, card, card?.Id, ice: false)))}]{note}");
         }
         text.AppendLine(CultureInfo.InvariantCulture,
             $"Score areas: Corp {Scored(view.CorpScore, PlayerSide.Corp, behavior)}; Runner {Scored(view.RunnerScore, PlayerSide.Runner, behavior)}.");
@@ -134,6 +135,17 @@ public static partial class LlmBoardText
         int remote = 0;
         foreach (ServerViewModel server in view.Servers)
             yield return (server, server.Kind == ServerKind.Remote ? $"Remote {++remote}" : Name(server.Kind));
+    }
+
+    /// <summary>
+    /// Public server-protection cue so the model neither dumps naked agendas into undefended remotes nor treats
+    /// unrezzed ICE as automatically passed when the Corp has credits to rez it.
+    /// </summary>
+    private static string ServerProtectionNote(ServerViewModel server, int corpCredits)
+    {
+        if (server.Ice.Count == 0) return " (undefended)";
+        if (corpCredits > 0 && server.Ice.Any(card => card is null || !card.Rezzed)) return " (unrezzed ICE may be rezzed)";
+        return "";
     }
 
     /// <summary>A server's ICE IDs, outermost first: a visible card's own, or an unrezzed one's from its position.</summary>

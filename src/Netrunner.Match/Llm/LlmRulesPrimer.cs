@@ -33,16 +33,18 @@ public static partial class LlmRulesPrimer
         Corp cards
         - The Corp installs cards facedown (unrezzed). Ice protects a server, the newest outermost; installing ice
           costs 1 credit for each ice already protecting that server. Agendas, assets and upgrades go in a server's
-          root, and a remote server's root holds at most one agenda or asset.
+          root, and a remote server's root holds at most one agenda or asset; an agenda in an undefended remote can be
+          stolen for free on the Runner's turn.
         - Rezzing turns a card faceup by paying its rez cost, without a click. Ice can be rezzed when the Runner
           approaches it; assets and upgrades whenever the Corp has priority. Agendas are never rezzed.
         - An agenda can be scored on the Corp's own turn, without a click, once its advancement counters reach its
           advancement requirement. Some assets and ice can be advanced too, so an advanced facedown card is not
           always an agenda.
         Runs
-        - The Runner chooses a server and approaches its ice from the outermost in. Unrezzed ice is passed. Rezzed
-          ice is encountered: each subroutine resolves unless the Runner breaks it. "End the run" ends the run with
-          nothing accessed. After passing a piece of ice the Runner may jack out.
+        - The Runner chooses a server and approaches its ice from the outermost in. When the Runner approaches unrezzed
+          ice, the Corp may rez it by paying its rez cost; only ice left unrezzed is passed. Rezzed ice is encountered:
+          each subroutine resolves unless the Runner breaks it. "End the run" ends the run with nothing accessed. After
+          passing a piece of ice the Runner may jack out.
         - Icebreakers break subroutines of their ice type (fracter: barrier, decoder: code gate, killer: sentry; an
           AI breaks any type) only while their strength is at least the ice's strength. Raising strength usually
           costs credits and lasts for that encounter.
