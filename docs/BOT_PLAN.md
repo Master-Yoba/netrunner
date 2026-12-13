@@ -86,17 +86,13 @@ A change that moves no number (regret, puzzles, lints, ladder) is not shipped as
 Five bounded steps, in order. Each step is a batch with its own record in [BOT_VERSIONS.md](BOT_VERSIONS.md). Stop and
 proceed to N5 once N1–N4 are complete; do not add new open-ended research items here.
 
-- **N1. Startup 2026 baseline and Runner fresh-remote audit.**
-  - Make Startup 2026 (`--content startup-2026`) the target pool and record a 400-deal baseline of Standard against
-    itself: per-deck win rates, Oddity lint counts, and the `ai-offers` sweep.
-  - Keep the Core Battle Box as a harm guard beside System Gateway. Add Startup regret roots and puzzles only when a
-    batch needs them, not up front.
-  - **Audit for chiriboga's T2 blind spot ([notes](CHIRIBOGA_NOTES.md#update-13-december-2026-final-activity-up-to-6-november-2026)):**
-    from the saved baseline games, measure how often Runner v37 checks a fresh, unadvanced remote install it can afford
-    to breach. Chiriboga found its Runner ignored ~90% of fresh remotes, which caused AI-vs-AI batches to reward Corp
-    policies that installed agendas into bare remotes. If our Runner shows the same blind spot, ship a targeted Runner
-    fix (fresh-remote check priority when affordable, with a grip-size flatline guard against Snare!-class traps)
-    *before* running Corp N3 ladders.
+- **N1. Startup 2026 baseline and Runner fresh-remote audit — DONE (13 December 2026).**
+  - Recorded the 400-deal Startup 2026 Standard baseline in [BOT_VERSIONS.md](BOT_VERSIONS.md) (Corp 53.0% / Runner
+    47.0%, 0 capped, 0 errors; `agenda-stolen-from-remote` 0.658/game; `ai-belief` above prior on every tier).
+  - Audited Runner v37 with the new `ai-fresh-remote` command: **69.8%** check rate on affordable bare fresh remotes
+    (400/573) and **60.1%** on affordable iced fresh remotes (376/626). No chiriboga T2 blind spot; no Runner T2 fix
+    needed before N2/N3.
+  - Core Battle Box remains a harm guard beside System Gateway.
 - **N2. Target metric and guards on the ladder (chiriboga F11, refined by I2.2).**
   - A batch names one target (a lint count or per-game rate) and guards with tolerances before its run; `ai-ladder`
     reports each metric's paired, deal-resampled interval beside Elo.
@@ -118,10 +114,10 @@ proceed to N5 once N1–N4 are complete; do not add new open-ended research item
     - do **not** hardcode an HQ-first, R&D-second opening ICE rule (chiriboga's I2.3 failed its 7,000-pair gate
       decisively).
 - **N4. Unused cards and one bounded Startup 2026 deck-gap pass.**
-  - Address the four Gateway/Elevation cards the Startup sweep found unused: `Idiosyncresis` and `Plutus` (never
-    rezzed), `Syailendra` (never advanced), and `Tread Lightly` (never played). Measure each with N2's use-rate target
-    and Elo as guard; drop any card whose fix still loses or fails to hold Elo (Corp v39's Idiosyncresis was level
-    because the Runner trashes it before payout).
+  - Address the unused cards surfaced by the Startup sweep: Corp `Idiosyncresis`, `Plutus`, `Syailendra`, and Runner
+    `Tread Lightly`, `Conduit`, `“Knickknack” O’Brian`, `Rent Rioters`. Measure each with N2's use-rate target and Elo
+    as guard; drop any card whose fix still loses or fails to hold Elo (Corp v39's Idiosyncresis was level because the
+    Runner trashes it before payout).
   - Run one time-boxed diagnostic pass on the Startup 2026 decks with the widest win-rate gaps from N1, checking
     Vantage Point mechanics first (Méliès U's secret copy, Reality Plus's tags, Read-Write Share's face-down hosting).
     Ship only clear, large misplays; stop once no clear high-impact misplay remains.
