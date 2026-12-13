@@ -9,7 +9,8 @@ The product definition is in [the PRD](docs/netrunner_solo_prd_v0.2.md). The
 milestones M0 to M5 (the engine, System Gateway, the client and offline solo play),
 the post-M5 improvement waves and the Elevation and Vantage Point card sets are
 complete; their plans and records are in [`docs/history/`](docs/history/). Current
-work follows [the bot plan](docs/BOT_PLAN.md). [The docs index](docs/README.md)
+work follows [the final bot plan](docs/BOT_PLAN.md); future card sets follow
+[the new card set playbook](docs/NEW_CARD_SET_PLAYBOOK.md). [The docs index](docs/README.md)
 lists the current documents.
 
 ## Current state

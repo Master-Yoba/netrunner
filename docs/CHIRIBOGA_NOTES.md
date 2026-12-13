@@ -1,9 +1,63 @@
 # What chiriboga's opponent AI offers us
 
-A read of [chiriboga](https://github.com/Greenpaulo/chiriboga)'s AI documentation on 12 October 2026: its Corp AI
-roadmap and architecture, its Runner AI, its principles, and how it judges an AI change. Chiriboga is a JavaScript
-Netrunner client with rule-based Corp and Runner AIs. Our Corp policy already borrowed one idea from it (the Spin
-Doctor timing in `CorpHeuristicPolicy.ArchivesShuffleValue`).
+Status: **closed reference** (13 December 2026). Chiriboga's repository stalled after 5–6 November 2026; the final
+findings below are folded into [BOT_PLAN.md](BOT_PLAN.md).
+
+A read of [chiriboga](https://github.com/Greenpaulo/chiriboga)'s AI documentation on 12 October, 19 October, and
+13 December 2026: its Corp AI roadmap and architecture, its Runner AI, its principles, and how it judges an AI change.
+Chiriboga is a JavaScript Netrunner client with rule-based Corp and Runner AIs. Our Corp policy already borrowed one
+idea from it (the Spin Doctor timing in `CorpHeuristicPolicy.ArchivesShuffleValue`).
+
+## Update, 13 December 2026 (final: activity up to 6 November 2026)
+
+Chiriboga's `main` took 234 commits between 19 October and 5 November (last merge: PR #82), plus one open Runner AI
+PR (#83, updated 6 November):
+- **Cards:** finished Downfall, Uprising, and the Genesis Cycle (for Eternal).
+- **Corp AI:**
+  - **I2 (`iceMarginalSecurity`) passed its 7,000-pair gate** and became the default (points stolen improved by 0.198
+    [0.128, 0.268] a game; every guard passed). However, it shifted central theft from HQ (1.750 → 1.347) to R&D
+    (2.109 → 2.454) because marginal ranking often sent the opening ICE to a remote over R&D.
+  - **I2.2 (R&D lateness) and I2.3 (`openingHqThenRdIce`):** I2.2 confirmed R&D was left bare through turn 2 far more
+    often (55 → 217 of 700 diagnostic games) and retained I2. I2.3 tested forcing the first two ICE onto HQ then R&D
+    and **failed its 7,000-pair gate** (R&D theft dropped 2.480 → 2.207, but combined central theft rose 3.800 → 3.907,
+    points scored fell 4.247 → 3.727, and Corp win rate dropped 39.6% → 34.1%).
+  - **L8.9 (observable-defense parity):** narrowed to passive install/lifecycle telemetry; the proposed "wait for a
+    protected server" restriction was dropped.
+  - **I4 (`agendaCommitmentPlan` / `agendaExposureTable` / `agendaDestinationPlan`):** merged behind default-off flags
+    after failing its batch gate. Its exposure table — calibrated against chiriboga's Runner AI — rated an unadvanced
+    agenda in a bare remote at 11.8% steal per turn, causing `agendaDestinationPlan` to drop agendas into undefended
+    remotes.
+  - **I3 parked, superseded by I10 (`scoringPlan`, PR #81):** an explicit, stateless scoring plan recomputed each click
+    that owns the Corp's clicks while active (`score-this-turn → install in a ready remote → protect the target remote
+    with I2 ICE up to 3 ICE → reserve credits so spare clicks don't break the plan`; v2 adds scoring/defensive
+    upgrades), yielding only to critical central-breach defense. Crucially, readiness is **absolute** (Runner's public
+    breach capability), not relative to HQ: a fallback that installed whenever a remote was "no easier to breach than
+    HQ" raised AI-vs-AI smoke win rate from 31.9% to 46.7% while losing three agendas in one human playtest, and was
+    removed.
+- **Runner AI (PR #83, open):**
+  - **T2 (`checkFreshRemotes`):** investigation found chiriboga's Runner AI leaves a fresh, unadvanced remote card
+    alone ~90% of the time (even bare with 10+ spare credits, steal rate was 9.5%/turn), due to flat 1.0 valuation, a
+    "Favouring setup" gate, and a blanket 1-net-damage Hokusai Grid assumption on every unknown root card. Proposed
+    fix: track install turn, boost fresh-remote potential above setup/econ gates when affordable (≤ 50% of credits, no
+    tag/serious effect) and grip ≥ 3 (Snare! flatline guard).
+  - **T3 (`faceDownCardRisk`):** spec only — replace hardcoded Hokusai/Urtica/Clearinghouse branches with one
+    public-info expected trap cost (faction prior + seen/accessed/trashed traps + advancement/age) for run valuation,
+    while keeping worst-case plausible damage for flatline safety.
+- **Measurement pivot (`ai-playtesting.md`):** the owner stopped using AI-vs-AI batch gates for automatic adoption in
+  favor of feature-flagged manual playtesting, specifically because the Runner AI's T2 blind spot made AI-vs-AI batches
+  reward Corp behaviour that humans punish.
+
+What this changes for us (folded into [BOT_PLAN.md](BOT_PLAN.md)):
+- **Audit our Runner for the T2 blind spot before Corp N3 ladders:** verify our Runner v37's check rate on fresh
+  unadvanced remote installs in Startup 2026 games so our Corp ladder cannot optimize against an under-checking Runner.
+- **Pair I2 with I10's stateless scoring plan in N3:** marginal ICE alone doesn't teach the Corp how to finish a
+  scoring remote; I10's recomputed-every-click plan with **absolute** readiness is simpler than I3's persistent roles.
+- **Split HQ and R&D guards in N2/N3:** I2's combined central-steal guard hid R&D starvation; guard R&D and HQ steals
+  separately.
+- **Skip I2.3 (hardcoded opening ICE order):** failed its 7,000-pair gate decisively.
+- **Keep paired ladders:** unlike chiriboga, we have a rating ladder and Oddity lints; checking for the T2 Runner blind
+  spot preserves automated measurement without reverting to manual-only playtesting.
+- **Note T3's expected-cost vs. worst-case-flatline split** if Runner run valuation is ever revisited.
 
 ## Update, 19 October 2026
 
