@@ -39,7 +39,13 @@ public static partial class LlmBoardText
     }
 
     /// <summary>What each card in view does, once per title: the side can read every card it sees.</summary>
-    public static string Glossary(MatchViewModel view)
+    public static string Glossary(MatchViewModel view) => Glossary(view, null);
+
+    /// <summary>
+    /// What each card in view does, once per title; when <paramref name="seenTitles"/> is given, titles already
+    /// in it are skipped and newly emitted titles are added to it (delta glossary for stateful sessions).
+    /// </summary>
+    public static string Glossary(MatchViewModel view, HashSet<string>? seenTitles)
     {
         ArgumentNullException.ThrowIfNull(view);
         IEnumerable<CardViewModel> seen = new[] { view.CorpIdentity, view.RunnerIdentity }.OfType<CardViewModel>()
@@ -49,6 +55,7 @@ public static partial class LlmBoardText
         var text = new StringBuilder();
         foreach (CardViewModel card in seen.Where(card => card.IsKnown).DistinctBy(card => card.Title, StringComparer.Ordinal))
         {
+            if (seenTitles is not null && !seenTitles.Add(card.Title)) continue;
             var facts = new List<string> { card.Type };
             if (card.Subtypes.Count > 0) facts.Add(string.Join(" ", card.Subtypes));
             // Qwen read Ansel 1.0's "cost 6" as an install cost: name each kind of cost.

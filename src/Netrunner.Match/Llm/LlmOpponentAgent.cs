@@ -33,6 +33,8 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
     private readonly ICardMetadataResolver _metadata;
     private readonly IBehaviorCatalog _behavior;
     private readonly List<(int Turn, string Choice, string Reason)> _recent = [];
+    private readonly HashSet<string> _seenCards = new(StringComparer.Ordinal);
+    private int _seenGeneration;
     private ActionId? _advice;
     private readonly int? _shortlist;
 
@@ -103,7 +105,15 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
         IReadOnlyList<LegalAction> options = Shortlist is { } size && scores.Count == legal.Count ? Shortlisted(legal, scores, advice, size) : legal;
         if (options.Count < 2) return advice;
         int advised = options.ToList().FindIndex(action => action.Id == advice) + 1;
-        string request = Request(view, options, describe, scores, advised);
+        ModelDecider? statefulDecider = _decider is ModelDecider { StatefulSession: true } modelDecider ? modelDecider : null;
+        bool stateful = statefulDecider is not null;
+        if (statefulDecider is not null && _seenGeneration != statefulDecider.HistoryGeneration)
+        {
+            _seenCards.Clear();
+            _seenGeneration = statefulDecider.HistoryGeneration;
+        }
+        HashSet<string>? turnSeen = stateful ? new HashSet<string>(_seenCards, StringComparer.Ordinal) : null;
+        string request = Request(view, options, describe, scores, advised, stateful, turnSeen);
 
         var watch = Stopwatch.StartNew();
         StrategicVerdict verdict = await _decider.DecideAsync(ControlledSide, request, options.Count, cancellationToken).ConfigureAwait(false);
@@ -119,6 +129,7 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
         Decided?.Invoke(made);
         if (choice is not null)
         {
+            if (turnSeen is not null) _seenCards.UnionWith(turnSeen);
             _recent.Add((view.Turn.TurnNumber ?? 0, describe(options[chosen - 1]) ?? options[chosen - 1].Description, reason ?? ""));
             if (_recent.Count > 6) _recent.RemoveAt(0);
         }
@@ -152,14 +163,18 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
     private static int Position(IReadOnlyList<LegalAction> legal, LegalAction action) => legal.ToList().IndexOf(action) + 1;
 
     private string Request(MatchViewModel view, IReadOnlyList<LegalAction> options, Func<LegalAction?, string?> describe,
-        Dictionary<ActionId, AgentUtility> scores, int advised)
+        Dictionary<ActionId, AgentUtility> scores, int advised, bool stateful, HashSet<string>? turnSeen)
     {
         var text = new StringBuilder();
         text.Append(LlmBoardText.Board(view, _behavior));
-        text.AppendLine();
-        text.AppendLine("Cards in view:");
-        text.Append(LlmBoardText.Glossary(view));
-        if (_recent.Count > 0)
+        string glossary = LlmBoardText.Glossary(view, turnSeen);
+        if (glossary.Length > 0)
+        {
+            text.AppendLine();
+            text.AppendLine(stateful && _seenCards.Count > 0 ? "New cards in view:" : "Cards in view:");
+            text.Append(glossary);
+        }
+        if (!stateful && _recent.Count > 0)
         {
             text.AppendLine();
             text.AppendLine("Your recent choices:");

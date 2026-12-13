@@ -15,9 +15,9 @@ public static class LlmPlayerOpponent
     /// <summary>Reasoning effort low with a 400-token thinking budget: more thinking won no more games.</summary>
     public static LlmSampling Sampling { get; } = new(0.6, 0.95, 20, null, "low", ThinkingBudget: 400);
 
-    /// <summary>No lookups (the rules summary instead), structured answers, deferring to the bot, and a 30 s deadline.</summary>
+    /// <summary>No lookups (the rules summary instead), structured answers, deferring to the bot, stateful multi-turn history, and a 30 s deadline.</summary>
     public static ModelDeciderSettings Settings { get; } =
-        new(MaxToolCalls: 0, CardText: false, StructuredAnswer: true, Deadline: TimeSpan.FromSeconds(30), Defer: true);
+        new(MaxToolCalls: 0, CardText: false, StructuredAnswer: true, Deadline: TimeSpan.FromSeconds(30), Defer: true, StatefulSession: true);
 
     /// <summary>The model chooses among the bot's best three options.</summary>
     public const int Shortlist = 3;
