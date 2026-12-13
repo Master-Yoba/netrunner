@@ -5,6 +5,16 @@ the reference costs every step is budgeted against. The entries up to 15 October
 ([history/BOT_PLAN_SEARCH_FIRST.md](history/BOT_PLAN_SEARCH_FIRST.md)) and its steps
 ([history/BOT_PLAN_STEPS.md](history/BOT_PLAN_STEPS.md)); "plan section N" in them means that plan.
 
+## Current state (at a glance)
+
+Updated 13 December 2026 (full history below; newest entries are at the bottom of this file):
+
+- **Default policies:** Corp **v34**, Runner **v37**.
+- **Live constructible versions:** Corp v31, v34; Runner v27, v28, v30, v32, v35, v37 (unshipped v38/v39 candidates
+  were pruned on 15 October 2026 while keeping their records below).
+- **Target pool:** Startup 2026 (`--content startup-2026`); harm guards on Core Battle Box and System Gateway.
+- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) steps N1–N5 (final track to conclusion).
+
 ## Reference costs
 
 ### S0.1: one ladder game and one planner decision (4 October 2026)
