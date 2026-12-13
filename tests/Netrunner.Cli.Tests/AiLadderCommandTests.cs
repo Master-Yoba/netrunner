@@ -71,9 +71,40 @@ public sealed class AiLadderCommandTests
         Assert.Equal(results.Length, report.RootElement.GetProperty("verifiedGames").GetInt32());
     }
 
+    [Fact]
+    public void ASingleEntrantPlaysASelfPlayBaseline()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = CliCommands.Run(["ai-ladder", "--content", "developer", "--entrants", "standard",
+            "--seeds-per-pairing", "2", "--bootstrap", "0", "--workers", "2", "--json"], output, error);
+
+        Assert.True(exitCode is 0 or 1, error.ToString());
+        using JsonDocument report = JsonDocument.Parse(output.ToString());
+        Assert.Equal(1, report.RootElement.GetProperty("entrants").GetArrayLength());
+        Assert.Equal(2, report.RootElement.GetProperty("games").GetInt32());
+        Assert.Equal(0, report.RootElement.GetProperty("errors").GetInt32());
+        // One entrant per seat: two ratings, no differences to separate, and the (vacuous) order is separated.
+        Assert.Equal(2, report.RootElement.GetProperty("ratings").GetArrayLength());
+        Assert.Equal(0, report.RootElement.GetProperty("differences").GetArrayLength());
+        Assert.Equal(2, report.RootElement.GetProperty("separations").GetArrayLength());
+    }
+
+    [Fact]
+    public void ASingleEntrantCannotStopWhenClear()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.Equal(2, CliCommands.Run(["ai-ladder", "--content", "developer", "--entrants", "standard",
+            "--deals", "2", "--stop-when-clear"], output, error));
+    }
+
     [Theory]
     [InlineData("--verify-replays-every", "0")]
-    [InlineData("--entrants", "random")]
+    [InlineData("--entrants", "")]
+    [InlineData("--entrants", "random,random")]
     [InlineData("--entrants", "random,grandmaster")]
     [InlineData("--seeds-per-pairing", "0")]
     [InlineData("--content", "elsewhere")]
