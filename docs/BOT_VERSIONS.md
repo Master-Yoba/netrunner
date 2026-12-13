@@ -13,7 +13,7 @@ Updated 13 December 2026 (full history below; newest entries are at the bottom o
 - **Live constructible versions:** Corp v31, v34; Runner v27, v28, v30, v32, v35, v37 (unshipped v38/v39 candidates
   were pruned on 15 October 2026 while keeping their records below).
 - **Target pool:** Startup 2026 (`--content startup-2026`); harm guards on Core Battle Box and System Gateway.
-- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) — **N1 complete** (13 December 2026); next is **N2**.
+- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) — **N1 and N2 complete** (13 December 2026); next is **N3**.
 
 ## Reference costs
 
@@ -2748,3 +2748,18 @@ resumes under [the bot plan](BOT_PLAN.md)'s next steps (19 October 2026).
   Loup 65.5% (144/220), Tao 58.4% (104/178), Magdalene 54.5% (96/176).
 - **Verdict:** Runner v37 does **not** have chiriboga's T2 blind spot (69.8% affordable bare check rate vs. chiriboga's
   ~10–20%). No Runner T2 fix is needed; Startup 2026 ladders are safe to judge Corp N3 changes.
+
+## N2: Paired target metric and guards on `ai-ladder` (13 December 2026)
+
+**Tooling only; no bot behaviour change.**
+- Added `LadderMetrics` (`src/Netrunner.Match/LadderMetrics.cs`) and `RatingLadder.EvaluateGate`
+  (`src/Netrunner.Match/RatingLadder.Gate.cs`), wired into `ai-ladder` via `--side corp|runner`,
+  `--target <metric>[:higher|:lower]`, and `--guard <metric>=<tolerance>[:higher|:lower]`.
+- Metrics: `score`, separate `hq-steals`, `rd-steals`, `remote-steals`, `archives-steals`, `central-steals`,
+  `agendas-scored` (Corp score-zone transitions), `turns`, `lint:<oddity-lint-id>`, and `use:<card-title>`.
+- Requires `--deals` and two entrants; resamples per-deal paired differences with the same deterministic bootstrap as
+  `ComparePaired`. Targets require the 95% interval to clear zero in the improvement direction with ≥ 1 changed deal;
+  guards require the 95% interval not to regress past `tolerance`. Zero cost when no `--target`/`--guard` is passed.
+- Verified with 17 unit tests (`LadderMetricsTests`), 205 CLI tests (`AiLadderCommandTests`), and a 12-deal Startup 2026
+  official smoke run (`easy,standard --side corp --target score --guard rd-steals=0.5 --guard hq-steals=0.5
+  --guard lint:agenda-stolen-from-remote=0.5`: 48 games, 0 errors, exact agreement with `ComparePaired`).
