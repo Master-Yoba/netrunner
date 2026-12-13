@@ -92,6 +92,8 @@ jobs:
       - name: Provision SDK, Godot .NET, and secret scanner
         run: ./scripts/bootstrap.sh
       - name: Provision pinned official card data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./scripts/update-card-data.sh --commit 236140cf84491c23995b028bc791281837520b97 --retrieval-date 2026-08-28
       - name: Complete repository gate (includes the synthetic verify)
         run: make m4-gate

@@ -100,20 +100,15 @@ proceed to N5 once N1–N4 are complete; do not add new open-ended research item
   - Supports `score`, separate `hq-steals`, `rd-steals`, `remote-steals`, `archives-steals`, `central-steals`,
     `agendas-scored`, `turns`, `lint:<oddity-lint-id>`, and `use:<card-title>`.
   - Tooling only; no bot behaviour change.
-- **N3. Corp remote scoring: marginal ICE plus stateless scoring plan (chiriboga I2 + I10).**
-  - Targets our largest Corp leak (agendas stolen from remotes: 0.71 a game on the box, mostly behind one rezzed ICE).
-  - **Marginal ICE placement (I2):** pick the ICE and server that most improve server security against the Runner's
-    public capability, weighted by breach consequence, rather than card order and static server value.
-  - **Stateless scoring plan (I10):** recompute a simple scoring plan each click (no persistent plan state):
-    `score-this-turn → install in an absolutely ready remote → protect the target remote with I2-ranked ICE (up to 3
-    ICE) → reserve credits so spare clicks don't break the plan`, yielding to critical central-breach defense.
-  - **Guardrails from chiriboga's failures:**
-    - remote readiness must be **absolute** (Runner's public breach margin), *never* relative to HQ (chiriboga's
-      HQ-relative fallback jumped AI-vs-AI wins while losing three agendas in one human playtest);
-    - target: remote steals per game; guards: Elo, **R&D steals**, **HQ steals**, and Corp tempo (agendas scored by
-      turn);
-    - do **not** hardcode an HQ-first, R&D-second opening ICE rule (chiriboga's I2.3 failed its 7,000-pair gate
-      decisively).
+- **N3. Corp remote scoring: marginal ICE plus stateless scoring plan (chiriboga I2 + I10) — CLOSED, NOT SHIPPED (13 December 2026).**
+  - Tested both the full I2+I10 bundle (three 400-deal Startup 2026 runs, seeds 101/202/303) and a surgical
+    affordable-rez readiness + occupied-remote protection isolation (seed 404, 400 deals) against Corp v34 using the N2
+    gate (`target: lint:agenda-stolen-from-remote:lower`, guards `score=0.05`, `rd-steals=0.25`, `hq-steals=0.25`,
+    `agendas-scored=0.20`).
+  - None cleared both the target and all four guards across 6,400 games: the surgical gate cut remote steals by
+    `0.135/game` (`[-0.190, -0.085]`) at level Elo (`+0.003 [-0.028, +0.033]`), but moved `+0.155` points/game directly
+    into `hq-steals` (`[+0.050, +0.288]`).
+  - Unshipped Corp v35 code was pruned; the default stays **Corp v34** ([BOT_VERSIONS.md](BOT_VERSIONS.md)).
 - **N4. Unused cards and one bounded Startup 2026 deck-gap pass.**
   - Address the unused cards surfaced by the Startup sweep: Corp `Idiosyncresis`, `Plutus`, `Syailendra`, and Runner
     `Tread Lightly`, `Conduit`, `“Knickknack” O’Brian`, `Rent Rioters`. Measure each with N2's use-rate target and Elo

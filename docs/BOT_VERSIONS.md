@@ -13,7 +13,7 @@ Updated 13 December 2026 (full history below; newest entries are at the bottom o
 - **Live constructible versions:** Corp v31, v34; Runner v27, v28, v30, v32, v35, v37 (unshipped v38/v39 candidates
   were pruned on 15 October 2026 while keeping their records below).
 - **Target pool:** Startup 2026 (`--content startup-2026`); harm guards on Core Battle Box and System Gateway.
-- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) — **N1 and N2 complete** (13 December 2026); next is **N3**.
+- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) — **N1, N2 complete; N3 closed (not shipped, Corp stays v34)** (13 December 2026); next is **N4**.
 
 ## Reference costs
 
@@ -2763,3 +2763,34 @@ resumes under [the bot plan](BOT_PLAN.md)'s next steps (19 October 2026).
 - Verified with 17 unit tests (`LadderMetricsTests`), 205 CLI tests (`AiLadderCommandTests`), and a 12-deal Startup 2026
   official smoke run (`easy,standard --side corp --target score --guard rd-steals=0.5 --guard hq-steals=0.5
   --guard lint:agenda-stolen-from-remote=0.5`: 48 games, 0 errors, exact agreement with `ComparePaired`).
+
+## N3: Corp v35 (marginal ICE + stateless scoring plan, and surgical rez-readiness) — not shipped (13 December 2026)
+
+**Goal:** reduce `agenda-stolen-from-remote` (0.658/game on Startup 2026) without losing Elo, starving R&D or HQ, or
+slowing Corp scoring tempo.
+
+**Declared N2 gate (Startup 2026, 400 deals = 1,600 games per run, `--side corp`):**
+- Target: `lint:agenda-stolen-from-remote:lower`
+- Guards: `score=0.05`, `rd-steals=0.25`, `hq-steals=0.25`, `agendas-scored=0.20`
+
+**Candidates tested against Corp v34 (`standard` vs. `standard-c35`, 0 capped, 0 errors across all runs):**
+
+| Variant (seed) | Deals | `agenda-stolen-from-remote` | `score` | `rd-steals` | `hq-steals` | `agendas-scored` | Gate |
+|---|---:|---|---|---|---|---|---|
+| I2+I10 v2: R&D=1.0, Protect=320 (seed 101) | 400 | **−0.123 [−0.258, −0.005] pass** | +0.015 [−0.043, +0.063] pass | +0.068 [−0.123, +0.263] **fail** | −0.028 [−0.230, +0.168] pass | +0.070 [−0.095, +0.220] pass | **fail** |
+| I2+I10 v3: R&D=1.35, Protect=260 (seed 202) | 400 | −0.038 [−0.133, +0.083] **fail** | +0.015 [−0.040, +0.063] pass | **−0.213 [−0.410, −0.017] pass** | +0.125 [−0.128, +0.355] **fail** | −0.055 [−0.213, +0.150] **fail** | **fail** |
+| I2+I10 v4: R&D=1.15, Protect=300, HQ≥0.5 (seed 303) | 400 | −0.110 [−0.205, +0.003] **fail** | −0.013 [−0.073, +0.040] **fail** | +0.033 [−0.198, +0.228] pass | +0.040 [−0.160, +0.230] pass | +0.050 [−0.113, +0.204] pass | **fail** |
+| Surgical: affordable-rez readiness + occupied-remote protection (seed 404) | 400 | **−0.135 [−0.190, −0.085] pass** | +0.003 [−0.028, +0.033] pass | +0.048 [−0.058, +0.148] pass | **+0.155 [+0.050, +0.288] fail** | +0.030 [−0.043, +0.100] pass | **fail** |
+
+**What the 6,400 games showed:**
+- The split N2 guards (`hq-steals` and `rd-steals`) worked as intended. In the full I2+I10 bundle, shifting ICE toward
+  remotes reduced remote steals (`−0.123`) while nudging R&D steals past guard (`+0.068`, upper `+0.263`); shifting
+  weight back toward R&D cut R&D steals (`−0.213`) at the cost of remotes and HQ; the midpoint was level (`−0.013`
+  score).
+- Isolating only the affordable-rez readiness gate + occupied-remote protection cut `agenda-stolen-from-remote` sharply
+  (`−0.135 [−0.190, −0.085]`, 79 changed deals) with zero R&D harm and level win rate (`+0.003 [−0.028, +0.033]`), but
+  shifted almost the exact same agenda points into HQ (`hq-steals +0.155 [+0.050, +0.288]`). Holding agendas out of
+  remotes when the Corp is already credit-starved transfers the leak into HQ rather than winning more games.
+
+**Disposition:** **not shipped.** Per our failed-gate rule, the unshipped `CorpHeuristicPolicy.V35` / `standard-c35` code
+and tests were removed while keeping this record. The default remains **Corp v34**.
