@@ -236,7 +236,7 @@ public static partial class CliCommands
             ? RatingLadder.ComparePaired(ordered, byRank[0], byRank[1], bootstrap, seed)
             : [];
         LadderGateReport? gate = gateRequested
-            ? RatingLadder.EvaluateGate(ordered, metricsByGame, byRank[0], byRank[1], side, gateTargets, gateGuards, bootstrap, seed)
+            ? RatingLadder.EvaluateGate(ordered, metricsByGame, entrants[0], entrants[1], side, gateTargets, gateGuards, bootstrap, seed)
             : null;
 
         string reportJson = EngineJson.Serialize(new
