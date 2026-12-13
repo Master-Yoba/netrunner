@@ -33,7 +33,7 @@ against the standard bot, with the endpoint from `NETRUNNER_LLM_BASE_URL`, `NETR
 as the ladder saves it, with the model's decisions and reasons beside it in `<game>.llm.json`.
 
 The defaults are the settings below. Each one can be turned off for an experiment: `--tools rules|all` (with
-`--max-tool-calls N`), `--thinking-budget 0`, `--free-answer`, `--no-defer`, `--shortlist 0` and
+`--max-tool-calls N`), `--thinking-budget 0`, `--free-answer`, `--no-defer`, `--stateless`, `--shortlist 0` and
 `--deadline-seconds 0`.
 
 ## The settings
@@ -53,8 +53,14 @@ The defaults are the settings below. Each one can be turned off for an experimen
   reason gets wrong.
 - **A shortlist of 3** (`LlmOpponentAgent.Shortlist`): the model chooses among the heuristic's best three options
   (by its priority, then score) and isn't asked when only one is legal.
-- **A 30 s deadline.** A decision past it fails and the heuristic's choice stands. No decision of the sweeps came near
-  it.
+- **Stateful multi-turn history and delta glossary** (`ModelDeciderSettings.StatefulSession`). One game stays in one
+  conversation so the server reuses its KV cache across turns; each turn sends only cards not yet seen in the game
+  ("New cards in view:") and omits the stateless "Your recent choices" recap. Failed or invalid attempts are rolled
+  back without polluting history. Games past 80 decisions compact to the latest 60 pairs and re-send the visible card
+  glossary on the next turn. Use `--stateless` on servers with tight context windows (a long stateful game uses up to
+  ~30k tokens).
+- **A 30 s deadline.** A decision past it fails and the heuristic's choice stands. No decision of the Gateway sweeps
+  came near it.
 
 ## What the model reads
 
@@ -144,6 +150,40 @@ deals:
 No invalid answers or failures over 1,119 decisions, and its reasons engage the new cards (Botulus on Brân 1.0, Next
 Big Thing's draw, Mercia's install, Petty Cash's click). 24 games can't tell its strength there from the heuristic's;
 a measure needs the 48-deal arms Gateway had.
+
+### Qwen4 35B A3B (Strata 400K)
+
+Measured against the frozen standard bots (Corp v35, Runner v37) on local `qwen4-35b-a3b-ud-iq4_xs` served via Strata
+with a 400k context window on an RTX 4090. Sharing the server across `--parallel 4` contended on KV cache (`5.4–6.2 s`
+per decision over 13 partial deals), so all sweeps below ran at `--parallel 1`.
+
+**Session and skip-margin sweep, 16 Gateway deals (games 1–16, `--seed 1`):**
+
+| Arm | Wins (Corp, Runner) | Overrides | Flips vs baseline | Seconds a decision (median, max) | Model time |
+|---|---:|---:|---|---:|---:|
+| Baseline (heuristic) | 7 (5, 2) | | | | |
+| Stateless default (400, defer, shortlist 3) | 9 (3, 6) | 17% | +4 -2 | 2.0, 11.8 | 1,196 s |
+| **Stateful + delta glossary** | **13 (8, 5)** | **25%** | **+6 -0** | **0.8, 2.4** | **776 s** |
+| Stateful + `--skip-margin 300` | 8 (6, 2) | 27% | +2 -1 | 0.9, 2.7 | 639 s |
+
+Skipping high-margin heuristic choices saved only 18% wall time while dropping wins from 13/16 to 8/16 (Runner 5/8 to
+2/8), so skip-margin was dropped. Stateful multi-turn history + delta glossary was promoted to the default in
+`LlmPlayerOpponent.Settings`.
+
+**Confirmation on 48 fresh Gateway deals (games 17–64) and 24 Startup 2026 deals (games 1–24):**
+
+| Pool & split | Qwen4 stateful (Corp, Runner) | Baseline (Corp, Runner) | Flips | Seconds a decision (median, max) | Invalid / failed |
+|---|---|---|---|---:|---:|
+| Gateway 17–64 (48 deals) | 26/48 (15, 11) | 24/48 (13, 11) | +8 -6 | 0.9, 5.7 | 0 / 0 (2,399 dec.) |
+| Gateway 1–64 combined | 39/64 (23, 16) | 31/64 (18, 13) | +14 -6 | 0.9, 5.7 | 0 / 0 (3,184 dec.) |
+| Startup 2026 1–24 (24 deals) | 10/24 (5, 5) | 14/24 (6, 8) | +2 -6 | 0.9, 21.0 | 0 / 2 (1,144 dec.) |
+
+- **Gateway:** Qwen4 stateful matches Qwen3.8-27B's combined win rate (`39/64` vs `40/64`) while cutting median
+  latency ~14× (`0.9 s` vs `12.6 s`, ~51 s per entire game vs ~10 minutes) with zero invalid answers or failures across
+  3,184 decisions.
+- **Startup 2026:** Every game ran at `0.9 s` median (~52 s/game) with zero invalid answers and reasons engaging the
+  Elevation/Vantage Point cards (Bumi 1.0, Brân, Caveat Emptor, Scatter Field, Flyswatter, Botulus), though the frozen
+  Startup heuristic bots (Corp v35 / Runner v37) still edge the LLM on Runner (`5/12` vs `8/12`; Corp `5/12` vs `6/12`).
 
 ## Next
 
