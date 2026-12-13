@@ -1148,7 +1148,7 @@ public static class CardDataJson
 
         stream.WriteByte((byte)'\n');
 
-        return stream.ToArray();
+        return LfNewLines.Normalize(stream.ToArray());
     }
 
     public static string SerializeCardsString(IReadOnlyList<NormalizedCardDefinition> cards) =>
@@ -1166,7 +1166,7 @@ public static class CardDataJson
 
         stream.WriteByte((byte)'\n');
 
-        return stream.ToArray();
+        return LfNewLines.Normalize(stream.ToArray());
     }
 
     public static string SerializeManifestString(CardDataManifest manifest) =>
