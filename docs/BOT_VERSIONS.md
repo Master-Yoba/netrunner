@@ -2816,6 +2816,13 @@ and tests were removed while keeping this record. The default remains **Corp v34
 - Core Battle Box (`gateway-elevation`): **0.5708 → 0.5708 (`0.0000 [-0.0208, +0.0208]`, 17 changed deals, pass)**
 - System Gateway (`gateway`): **0.5500 → 0.5500 (`0.0000 [0.0000, 0.0000]`, 0 changed deals, pass)**
 
+**Budget-scaling ladder & anchors (Corp v35 + Runner v37 defaults, 0 capped, 0 errors):**
+- Budget-scaling (`startup-2026`, `standard-x4` − `standard-x1`, 240 deals = 960 games, seed 1): Corp **+53 Elo [19, 87]**
+  (`+0.0813 [+0.0291, +0.1313]`, `separated=true`), Runner **+20 Elo [−18, 58]** (`+0.0313 [−0.0230, +0.0750]`).
+- Anchors (`gateway-elevation`, `standard` − `standard-m5`, stopped clear at 48 deals = 192 games, seed 1): Corp
+  **+181 Elo [99, 269]** (`+0.1979 [+0.1143, +0.2813]`, `separated=true`), Runner **+385 Elo [315, 484]**
+  (`+0.4479 [+0.3646, +0.5625]`, `separated=true`).
+
 **Disposition:** **shipped.** `CorpHeuristicPolicy.PolicyVersion` promoted to **V35** (`standard-c35`).
 
 ### Runner v38 (`Conduit` + `Rent Rioters` + `“Knickknack” O’Brian`) — not shipped (pruned)
