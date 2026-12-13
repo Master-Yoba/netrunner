@@ -93,12 +93,13 @@ proceed to N5 once N1–N4 are complete; do not add new open-ended research item
     (400/573) and **60.1%** on affordable iced fresh remotes (376/626). No chiriboga T2 blind spot; no Runner T2 fix
     needed before N2/N3.
   - Core Battle Box remains a harm guard beside System Gateway.
-- **N2. Target metric and guards on the ladder (chiriboga F11, refined by I2.2).**
-  - A batch names one target (a lint count or per-game rate) and guards with tolerances before its run; `ai-ladder`
-    reports each metric's paired, deal-resampled interval beside Elo.
-  - **Split central steals into HQ steals and R&D steals separately:** chiriboga's I2 passed a combined central-steal
-    guard while starving R&D of early ICE (`+0.35` R&D points stolen/game). Separate HQ and R&D guards catch that trade.
-  - The ship rule becomes: the target moves the right way and no guard is broken. Tooling only; no behaviour change.
+- **N2. Target metric and guards on the ladder (chiriboga F11, refined by I2.2) — DONE (13 December 2026).**
+  - Added `--side corp|runner`, `--target <metric>[:higher|:lower]`, and `--guard <metric>=<tolerance>[:higher|:lower]`
+    to `ai-ladder` (`LadderMetrics`, `RatingLadder.EvaluateGate`), reporting paired deal-resampled 95% intervals beside
+    Elo in both text and JSON (zero overhead when omitted).
+  - Supports `score`, separate `hq-steals`, `rd-steals`, `remote-steals`, `archives-steals`, `central-steals`,
+    `agendas-scored`, `turns`, `lint:<oddity-lint-id>`, and `use:<card-title>`.
+  - Tooling only; no bot behaviour change.
 - **N3. Corp remote scoring: marginal ICE plus stateless scoring plan (chiriboga I2 + I10).**
   - Targets our largest Corp leak (agendas stolen from remotes: 0.71 a game on the box, mostly behind one rezzed ICE).
   - **Marginal ICE placement (I2):** pick the ICE and server that most improve server security against the Runner's
