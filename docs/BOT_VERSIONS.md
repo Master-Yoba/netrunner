@@ -9,12 +9,12 @@ the reference costs every step is budgeted against. The entries up to 15 October
 
 Updated 13 December 2026 (full history below; newest entries are at the bottom of this file):
 
-- **Default policies:** Corp **v35**, Runner **v37**.
+- **Default policies (frozen):** Corp **v35**, Runner **v37**.
 - **Live constructible versions:** Corp v31, v34, v35; Runner v27, v28, v30, v32, v35, v37 (unshipped v38/v39
   candidates were pruned while keeping their records below).
 - **Target pool:** Startup 2026 (`--content startup-2026`); harm guards on Core Battle Box and System Gateway.
-- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) — **N1–N4 complete** (13 December 2026); final step is **N5** (conclusion
-  gate and freeze).
+- **Status:** [BOT_PLAN.md](BOT_PLAN.md) **concluded** on 13 December 2026 (N1–N5 complete); bot development is in
+  maintenance mode. Future card sets follow [NEW_CARD_SET_PLAYBOOK.md](NEW_CARD_SET_PLAYBOOK.md).
 
 ## Reference costs
 
@@ -2837,3 +2837,36 @@ and tests were removed while keeping this record. The default remains **Corp v34
 
 **Disposition:** **not shipped.** Spending 3–4 credits installing those cards lost `-3.75%` Runner win rate; code
 pruned per our failed-gate rule. Default Runner remains **v37**.
+
+## N5: Conclusion gate and policy freeze (13 December 2026)
+
+Final full verification on the frozen default policies (**Corp v35** + **Runner v37**):
+
+- **Startup 2026 tier ladder (`random,contract,easy,standard`, 96 deals = 1,536 games, seed 1, 4 capped, 0 errors):**
+  - Corp: `random (0)` < `contract (+65 [24, 108])` < `easy (+392 [359, 436])` < `standard (+514 [469, 563])` —
+    `separated=true`.
+  - Runner: `random (0)`, `contract (−17 [−54, 19])` < `easy (+290 [248, 328])` < `standard (+351 [316, 393])` —
+    `easy < standard` separated (`+61 [22, 101]`).
+- **Startup 2026 `standard` vs. `hard` (96 deals = 384 games, seed 1, 0 capped, 0 errors):**
+  - Corp: `hard − standard = +27 Elo [−24, 70]` (`+0.0417 [−0.0365, +0.1043]`).
+  - Runner: `hard − standard = +74 Elo [20, 130]` (`+0.1146 [+0.0103, +0.2033]`, `separated=true`).
+- **Budget-scaling & anchors (recorded in N4 on the same frozen defaults):**
+  - Startup 2026 `standard-x4 − standard-x1` (240 deals / 960 games): Corp **+53 Elo [19, 87]** (`separated=true`),
+    Runner **+20 Elo [−18, 58]**.
+  - Core Battle Box anchors `standard − standard-m5` (48 deals / 192 games): Corp **+181 Elo [99, 269]**, Runner
+    **+385 Elo [315, 484]**.
+- **Harm guards (recorded in N4 on the same frozen defaults):** Core Battle Box `0.0000 [−0.0208, +0.0208]` (240 deals /
+  960 games); System Gateway `0.0000 [0.0000, 0.0000]` (240 deals / 960 games).
+- **Belief (`ai-belief` on Startup 2026 `hard-games`, 20,991 slots):** above prior on every tier — Easy log-loss `3.628`
+  (prior `3.820`), top-1 `9%` (prior `2%`); Standard `3.450` (prior `3.820`), top-1 `15%` (prior `2%`); Hard `1.734`
+  (prior `1.830`), top-1 `29%` (prior `22%`).
+- **Puzzles (`ai-puzzles`):** `gateway-elevation` **28/29**, `nsg-core-sets` **5/5**.
+- **Per-slice fuzz (`--games-per-pairing 8 --verify-replays-every 8 --workers 12`):**
+  - `startup-2026`: **1,152/1,152 Terminal**, **144/144 replays verified**, 0 errors.
+  - `gateway-elevation`: **288/288 Terminal**, **36/36 replays verified**, 0 errors.
+- **Headless test suites & performance:** `PolicyPerformanceTests` **2/2**, `Netrunner.Core.Tests` **846/846**,
+  `Netrunner.Cards.Tests` **766/766**, `Netrunner.AI.Tests` **187/187**, `Netrunner.Cli.Tests` **206/206**.
+
+**Conclusion:** Bot development and research are **concluded**. Defaults are frozen at **Corp v35** and **Runner v37**,
+the finished N1–N5 plan is archived in [history/BOT_PLAN_HEURISTIC_FINAL.md](history/BOT_PLAN_HEURISTIC_FINAL.md), and
+future bot work follows [NEW_CARD_SET_PLAYBOOK.md](NEW_CARD_SET_PLAYBOOK.md) in maintenance mode.

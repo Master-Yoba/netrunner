@@ -6,8 +6,8 @@ records are kept unchanged in [`history/`](history/) as design history and evide
 ## Product and plans
 
 - [Product requirements (PRD v0.2)](netrunner_solo_prd_v0.2.md)
-- [Bot plan](BOT_PLAN.md): final track to conclude bot development and research (N1–N5), measurement, and verification
-  tiers. Its [evidence record](BOT_VERSIONS.md) holds every policy version's numbers.
+- [Bot plan](BOT_PLAN.md): concluded (maintenance mode, frozen defaults Corp v35 and Runner v37), measurement tools, and
+  verification tiers. Its [evidence record](BOT_VERSIONS.md) holds every policy version's numbers.
 - [New card set playbook](NEW_CARD_SET_PLAYBOOK.md): how to add future card sets and maintain bot competence after the
   bot plan concludes.
 - [Strategy fundamentals](STRATEGY_FUNDAMENTALS.md): how to play either side, as rules with IDs, for the heuristic
@@ -39,6 +39,7 @@ records are kept unchanged in [`history/`](history/) as design history and evide
     [progress](history/ELEVATION_PROGRESS.md);
   - System Gateway: its [primitive audit](history/M4_PRIMITIVES.md).
 - **The bots:**
+  - the final heuristic [bot plan (N1–N5)](history/BOT_PLAN_HEURISTIC_FINAL.md);
   - the search-first [bot plan](history/BOT_PLAN_SEARCH_FIRST.md) and its [steps](history/BOT_PLAN_STEPS.md);
   - the AI opponent plan it replaced ([AI_OPPONENT_PLAN](history/AI_OPPONENT_PLAN.md));
   - the LLM bot loops: the [improvement plan](history/BOT_IMPROVEMENT_PLAN.md), the

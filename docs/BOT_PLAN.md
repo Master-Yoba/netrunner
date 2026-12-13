@@ -1,156 +1,62 @@
-# Bot plan (final track to conclusion)
+# Bot plan (concluded — maintenance mode)
 
-Status: **authoritative** for concluding bot (AI opponent) development and research, 13 December 2026. The evidence for
-every policy version is in [BOT_VERSIONS.md](BOT_VERSIONS.md). The search-first plan this replaces, with its research
-findings, is in [history/BOT_PLAN_SEARCH_FIRST.md](history/BOT_PLAN_SEARCH_FIRST.md), and its steps are in
-[history/BOT_PLAN_STEPS.md](history/BOT_PLAN_STEPS.md).
+Status: **concluded (maintenance mode)**, 13 December 2026. Open-ended bot development and research are complete.
 
-This plan defines the realistic remaining work needed to ship a solid, well-verified opponent across Startup 2026 and
-our core pools, then **conclude open-ended bot research**. Once section 5's conclusion gate (N5) passes, this document
-moves to `docs/history/` and ongoing bot work switches to maintenance mode driven by
-[NEW_CARD_SET_PLAYBOOK.md](NEW_CARD_SET_PLAYBOOK.md).
+- **Frozen default policies:** **Corp v35** (`corp-heuristic-v35`) and **Runner v37** (`runner-heuristic-v37`).
+- **Completed plans & research history:**
+  - Final heuristic track (N1–N5): [history/BOT_PLAN_HEURISTIC_FINAL.md](history/BOT_PLAN_HEURISTIC_FINAL.md)
+  - Search-first research plan (closed 9 October 2026): [history/BOT_PLAN_SEARCH_FIRST.md](history/BOT_PLAN_SEARCH_FIRST.md)
+    and [history/BOT_PLAN_STEPS.md](history/BOT_PLAN_STEPS.md)
+  - Full evidence record (every policy version's numbers): [BOT_VERSIONS.md](BOT_VERSIONS.md)
+  - External reference (closed): [CHIRIBOGA_NOTES.md](CHIRIBOGA_NOTES.md)
+- **Future card sets:** follow [NEW_CARD_SET_PLAYBOOK.md](NEW_CARD_SET_PLAYBOOK.md).
 
-## 1. Where the bots are
+## 1. Frozen bot summary
 
-- **Defaults: Corp v35 and Runner v37.** Easy, Standard and Hard are tiers of the same heuristic policies:
-  - the Corp's Standard adds a small 3×3 turn planner;
+- **Defaults:** Corp v35 and Runner v37. Easy, Standard and Hard are tiers of the same heuristic policies:
+  - Corp Standard adds a small 3×3 turn planner;
   - each side's Hard adds its own planner;
   - Hard knows the opponent's decklist, Standard knows the card pool, and Easy forgets (A9).
-- **Deck pools:**
-  - the Core Battle Box, the ladder pool the earlier heuristic track was measured on;
-  - System Gateway, Gateway + Elevation, NSG Core Sets, and the Elevation and Vantage Point simulation decks;
-  - since VP.8, **Startup 2026**: 14 tournament lists, 48 pairings, `--content startup-2026`.
-- **Startup 2026, first ladder** (VP.8: random, contract, easy and standard; 1,536 games, 0 errors): both sides order
-  random < contract < easy < standard. Only the Corp's order separates; the Runner's random and contract don't.
-  `ai-belief` is above its prior on every tier.
-- **What the research found** (search-first, closed 9 October 2026): more search budget, fitted leaves and learned
-  rankers don't make the bots stronger; missing strategic knowledge in the heuristic does. The record is
-  [section 10](history/BOT_PLAN_SEARCH_FIRST.md#10-after-the-research-9-october-2026) of the old plan. Search, leaves and
-  the apprentice are not reopened.
+- **Verified pools:** Startup 2026 (`--content startup-2026`, 14 tournament decks, 48 pairings), Core Battle Box
+  (`gateway-elevation`), System Gateway (`gateway`), NSG Core Sets, and the Elevation/Vantage Point simulation decks.
+- **Final N5 conclusion snapshot (13 December 2026):**
+  - Startup 2026 tier ordering: Corp `random < contract < easy < standard` fully separated (`+65`, `+327`, `+121` Elo);
+    Runner `easy < standard < hard` separated (`+61`, `+74` Elo).
+  - Budget-scaling (`standard-x4 − standard-x1`, Startup 2026): Corp `+53 Elo [19, 87]`, Runner `+20 Elo [-18, 58]`.
+  - Anchors (`standard − standard-m5`, Core Battle Box): Corp `+181 Elo [99, 269]`, Runner `+385 Elo [315, 484]`.
+  - `ai-belief`: above prior on every tier (Easy, Standard, Hard).
 
-## 2. How the work is done: the heuristic track
+## 2. Maintenance-mode rules
 
-The heuristic is improved one concept at a time against [STRATEGY_FUNDAMENTALS.md](STRATEGY_FUNDAMENTALS.md) (rules R01
-to R24, C01 to C24) and the Core Battle Box matchup notes ([PT Untaian](MATCHUP_PT_UNTAIAN.md),
-[Zwicky](MATCHUP_ZWICKY.md), [LEO](MATCHUP_LEO.md), [Nebula](MATCHUP_NEBULA.md)).
+Do not reopen open-ended Elo campaigns, search/leaf fitting, or deception/bluffing tracks. Bot changes happen only for:
+1. **New card sets** — following [NEW_CARD_SET_PLAYBOOK.md](NEW_CARD_SET_PLAYBOOK.md) (contract-agent completeness,
+   non-default card valuations, A9 hidden-zone tracking, per-batch `ai-offers` sweep, and harm guards).
+2. **Confirmed bugs or egregious misplays** — fixed with a focused regression test/puzzle and verified with `bot-check`
+   plus harm guards on `scripts/affected-pools.sh`.
 
-1. **Find a misplay by counting games, not by reading one.** The tools are:
-   - per-deck win rates, and click and card use per deck (Runner v35 found Madani this way);
-   - the misplay sweep (`ai-offers`), which finds cards offered often and never taken;
-   - the lints (`ai-lint`);
-   - `ai-ladder-diff`, which finds a candidate's first departure in each changed game.
-2. **State a rule, not a card,** unless the card really is unusual. The reason string carries the rule ID
-   (`"R16/asset-trash"`).
-3. **Ship only on the ladder.** One policy version per batch, with a puzzle per rule, the regret line, the lints, and
-   the ladder on the target pool, plus Gateway and Core Battle Box for harm (section 4).
-4. **Prune unshipped versions.** Following chiriboga's rule (already applied to Corp v38/v39 and Runner v38), remove
-   code for candidates that fail their gate while keeping their record in [BOT_VERSIONS.md](BOT_VERSIONS.md).
-
-What eleven batches taught (the H3 batches in [BOT_VERSIONS.md](BOT_VERSIONS.md)):
-- **Only clear, large misplays ship:** Runner v30, v32, v35 and v37; Corp v34. Deck-specific tweaks with a plausible
-  mechanism landed inside the noise.
-- **Fixing how lost games end doesn't move Elo;** the decisions that matter come earlier, in winnable games.
-- **A change confined to one deck is diluted** about fourfold on a seven-deck ladder.
-- **Never trust one matchup cell,** only the ladder's paired interval.
-
-## 3. Measurement
+## 3. Measurement instruments
 
 | Instrument | What it says | Where |
 |---|---|---|
-| Regret suite (teacher v3) | Paired regret of a version on held-out roots; per change | `ai-regret`, `bot-check` |
+| Regret suite (teacher v3) | Paired regret of a version on held-out roots | `ai-regret`, `bot-check` |
 | Puzzles | One rule's position with one fact changed | `data/ai/puzzles/`, `ai-puzzles` |
 | Lints (Oddity) | Counts of the strategy guide's mistakes over saved games | `ai-lint` |
 | Misplay sweep | Each deck's plays offered against taken | `ai-offers` |
-| Ladder | Elo with paired, deal-resampled intervals and the deals a candidate changed | `scripts/ai-ladder.sh` |
-| Ladder diff | Each changed game's first decision where the versions diverge | `ai-ladder-diff` |
+| Fresh-remote audit | Runner check rate on fresh unadvanced remote installs | `ai-fresh-remote` |
+| Ladder & N2 gate | Elo + paired deal-resampled target/guard intervals (`--target`, `--guard`) | `scripts/ai-ladder.sh` |
+| Ladder diff | Each changed game's first decision where two versions diverge | `ai-ladder-diff` |
 | Belief | Tracker accuracy against its prior | `ai-belief` |
-
-**Ship rule** (each version's record states it before its run): the ladder's lower bound above zero on the target pool,
-and no harm on Gateway or the Core Battle Box. Step N2 adds a paired target metric and guard tolerances beside Elo.
 
 ## 4. Verification tiers
 
-`AGENTS.md` gives the commands. These are the tiers it refers to.
+`AGENTS.md` gives the commands. These are the tiers it refers to for any future maintenance-mode bot change:
 
 | When | What | Time |
 |---|---|---|
 | Per change | `BOT_CHECK_SUITES=1 make bot-check`; `ai-regret score` on the target pool; `ai-puzzles`; lint counts on the last saved run | about 20 min |
-| Per candidate that claims strength | Fast ladder of about 400 deals (what 10 minutes buys) on the target pool, `--stop-when-clear`; 240 deals on Gateway for harm | about 15 min |
+| Per candidate that claims strength or ships a card valuation | Fast ladder of about 400 deals on the target pool with declared N2 `--target` / `--guard`; 240 deals on Gateway and Core Battle Box for harm | about 15 min |
 | Per policy version | Budget-scaling ladder; anchors; `PolicyPerformanceTests` on the reference box; the record in `BOT_VERSIONS.md` | about 30 min |
 | Per batch, before push | `make gates REF=<commit>`; per-slice fuzz on the pools `scripts/affected-pools.sh` lists | about 30 min |
 
-A change that moves no number (regret, puzzles, lints, ladder) is not shipped as a behaviour change.
-
-## 5. Final steps to conclude bot development
-
-Five bounded steps, in order. Each step is a batch with its own record in [BOT_VERSIONS.md](BOT_VERSIONS.md). Stop and
-proceed to N5 once N1–N4 are complete; do not add new open-ended research items here.
-
-- **N1. Startup 2026 baseline and Runner fresh-remote audit — DONE (13 December 2026).**
-  - Recorded the 400-deal Startup 2026 Standard baseline in [BOT_VERSIONS.md](BOT_VERSIONS.md) (Corp 53.0% / Runner
-    47.0%, 0 capped, 0 errors; `agenda-stolen-from-remote` 0.658/game; `ai-belief` above prior on every tier).
-  - Audited Runner v37 with the new `ai-fresh-remote` command: **69.8%** check rate on affordable bare fresh remotes
-    (400/573) and **60.1%** on affordable iced fresh remotes (376/626). No chiriboga T2 blind spot; no Runner T2 fix
-    needed before N2/N3.
-  - Core Battle Box remains a harm guard beside System Gateway.
-- **N2. Target metric and guards on the ladder (chiriboga F11, refined by I2.2) — DONE (13 December 2026).**
-  - Added `--side corp|runner`, `--target <metric>[:higher|:lower]`, and `--guard <metric>=<tolerance>[:higher|:lower]`
-    to `ai-ladder` (`LadderMetrics`, `RatingLadder.EvaluateGate`), reporting paired deal-resampled 95% intervals beside
-    Elo in both text and JSON (zero overhead when omitted).
-  - Supports `score`, separate `hq-steals`, `rd-steals`, `remote-steals`, `archives-steals`, `central-steals`,
-    `agendas-scored`, `turns`, `lint:<oddity-lint-id>`, and `use:<card-title>`.
-  - Tooling only; no bot behaviour change.
-- **N3. Corp remote scoring: marginal ICE plus stateless scoring plan (chiriboga I2 + I10) — CLOSED, NOT SHIPPED (13 December 2026).**
-  - Tested both the full I2+I10 bundle (three 400-deal Startup 2026 runs, seeds 101/202/303) and a surgical
-    affordable-rez readiness + occupied-remote protection isolation (seed 404, 400 deals) against Corp v34 using the N2
-    gate (`target: lint:agenda-stolen-from-remote:lower`, guards `score=0.05`, `rd-steals=0.25`, `hq-steals=0.25`,
-    `agendas-scored=0.20`).
-  - None cleared both the target and all four guards across 6,400 games: the surgical gate cut remote steals by
-    `0.135/game` (`[-0.190, -0.085]`) at level Elo (`+0.003 [-0.028, +0.033]`), but moved `+0.155` points/game directly
-    into `hq-steals` (`[+0.050, +0.288]`).
-  - Unshipped Corp v35 code was pruned; the default stays **Corp v34** ([BOT_VERSIONS.md](BOT_VERSIONS.md)).
-- **N4. Unused cards and Startup 2026 deck-gap pass — DONE (13 December 2026).**
-  - **Corp v35 shipped** (new default, replacing Corp v34): adds trigger-threshold ICE advancement (`Syailendra`,
-    `SourceAdvancementAtLeast`) and `TurnBegin` Archives-transaction replay asset rez valuation (`Plutus`, when Archives
-    holds ≥ 2 transactions and HQ has ≥ 3 non-agenda cards). Passed its declared 400-deal Startup 2026 N2 gate
-    (`use:Syailendra +0.313 [+0.212, +0.456]`, `use:Plutus +0.063 [+0.013, +0.120]`, `score 0.000 [-0.020, +0.018]`) and
-    both 240-deal harm guards (Core Battle Box `0.000 [-0.021, +0.021]`, System Gateway `0.000 [0.000, 0.000]`).
-  - **Runner v38 not shipped (pruned):** valuing `Conduit`, `Rent Rioters`, and `“Knickknack” O’Brian` raised use rates
-    (`Conduit +0.403`, `Rent Rioters +0.310`) but dropped Runner win rate by `-3.75%` (`[-0.070, -0.003]`) on 400
-    Startup 2026 deals; pruned per our failed-gate rule. Runner stays **v37**.
-  - `Idiosyncresis` was previously tested and confirmed level (Corp v39). Ready for **N5** (conclusion gate & freeze).
-- **N5. Conclusion gate and freeze.**
-  - Run the final full verification on the frozen default policies:
-    - budget-scaling ladder (`random < contract < easy < standard < hard`) and anchors on Startup 2026;
-    - harm-guard ladders on Core Battle Box and System Gateway;
-    - `ai-belief` above prior on every tier of Startup 2026;
-    - `PolicyPerformanceTests` on the reference box;
-    - `make gates REF=<commit>` and a 10,000-game fuzz (with replay verification) on any affected pool if engine or
-      card code changed.
-  - Record the final frozen versions and numbers in [BOT_VERSIONS.md](BOT_VERSIONS.md), update `README.md` and
-    `docs/README.md`, and move this plan to `docs/history/BOT_PLAN_HEURISTIC_FINAL.md`.
-  - Bot development enters **maintenance mode**.
-
-## 6. After conclusion: maintenance mode and new card sets
-
-Once N5 closes, we do not run open-ended Elo campaigns. Bot changes happen only for:
-1. **New card sets** — following [NEW_CARD_SET_PLAYBOOK.md](NEW_CARD_SET_PLAYBOOK.md) (contract agent coverage,
-   non-default card valuations, A9 hidden-zone tracking, per-batch `ai-offers` sweep, and no-regression checks).
-2. **Confirmed bugs or egregious misplays** — fixed with a focused regression test/puzzle and verified with `bot-check`
-   plus harm guards on `scripts/affected-pools.sh`.
-
-## 7. Not doing
-
-- **Bluffing and deception** (remote deception profiles, lockout honesty, consequence-weighted central pressure):
-  chiriboga gated all three and all three failed ([notes](CHIRIBOGA_NOTES.md#update-19-october-2026)).
-- **Hardcoded opening ICE placement** (chiriboga I2.3, HQ-first then R&D): failed its 7,000-pair gate (`-5.5%` Corp
-  win rate, `-0.52` points scored).
-- **Search, leaf fitting and the apprentice:** closed by the research (section 1).
-- **Phase-aware `ai-offers` sweep (old N6):** open-ended exploration; out of scope for concluding the bot track.
-- **Runner single cost scale (old N7) and T3 expected-trap-cost model:** Runner losses have traced to valuation rather
-  than path choice. Keep chiriboga's T3 split (expected trap cost for run valuation vs. worst-case plausible damage for
-  flatline safety) as a reference note if a future card set's trap density ever makes it necessary.
-- **Replacing ladders with manual-only playtesting:** chiriboga pivoted away from batch gates because of its Runner's
-  T2 blind spot; auditing for T2 in N1 lets us keep our faster, reproducible paired ladders.
-- **LLM games and reviews:** an outside-player arm runs only when the user asks
-  ([history/BOT_LOOP_WORKFLOW.md](history/BOT_LOOP_WORKFLOW.md)).
+A change that moves no number (regret, puzzles, lints, use rate, or ladder) is not shipped as a behaviour change; failed
+candidates are pruned while keeping their record in [BOT_VERSIONS.md](BOT_VERSIONS.md).
