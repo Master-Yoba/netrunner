@@ -145,9 +145,17 @@ curl_args=(
   --retry-delay 1
 )
 
+github_token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+api_headers=(
+  --header 'Accept: application/vnd.github+json'
+  --header 'X-GitHub-Api-Version: 2022-11-28'
+)
+if [[ -n "$github_token" ]]; then
+  api_headers+=(--header "Authorization: Bearer $github_token")
+fi
+
 curl "${curl_args[@]}" \
-  --header 'Accept: application/vnd.github+json' \
-  --header 'X-GitHub-Api-Version: 2022-11-28' \
+  "${api_headers[@]}" \
   "$api_url" \
   -o "$tmp_dir/commit.json"
 python3 - "$tmp_dir/commit.json" "$commit_sha" <<'PY'
