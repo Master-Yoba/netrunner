@@ -191,6 +191,11 @@ public sealed partial class CorpHeuristicPolicy : IOfflinePolicy
     /// HQ an optional draw falls below a basic credit.
     /// </summary>
     public const string V34 = "corp-heuristic-v34";
+    /// <summary>
+    /// V34 with bot plan N4's unused-card valuations: trigger-threshold advanceable ICE (Syailendra) and Archives
+    /// transaction-replay TurnBegin assets (Plutus, when Archives holds transactions and HQ has non-agenda fodder).
+    /// </summary>
+    public const string V35 = "corp-heuristic-v35";
     /// <summary>The version new games and new manifests use.</summary>
     /// <remarks>
     /// V23 fixes V22's faults the reviews of batch 4's losses to Codex found (1 October: known traps advanced, two agendas
@@ -208,20 +213,20 @@ public sealed partial class CorpHeuristicPolicy : IOfflinePolicy
     /// never shipped and were removed on 12 October 2026 (after chiriboga's rule that a failed idea's code goes and its
     /// record stays): their records are in docs/BOT_VERSIONS.md, and V33's rules live on in V34.
     /// </remarks>
-    public const string PolicyVersion = V34;
+    public const string PolicyVersion = V35;
     /// <summary>The latest version that never plans: the planner's model of the Corp.</summary>
     public const string LatestHeuristic = V8;
-    public static IReadOnlyList<string> Versions { get; } = [V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V30, V31, V34];
+    public static IReadOnlyList<string> Versions { get; } = [V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V30, V31, V34, V35];
 
     /// <summary>Whether the version keeps the A9 tracker of the Runner's hidden cards (v26).</summary>
-    public static bool UsesTracker(string version) => version is V26 or V27 or V28 or V29 or V30 or V31 or V34;
+    public static bool UsesTracker(string version) => version is V26 or V27 or V28 or V29 or V30 or V31 or V34 or V35;
 
     public CorpHeuristicPolicy() : this(PolicyVersion) { }
 
     public CorpHeuristicPolicy(string version)
     {
-        if (version is not (V31 or V34))
-            throw new ArgumentException($"The live Corp policy is {V31} or {V34}; '{version}' is {nameof(LegacyCorpPolicy)}.", nameof(version));
+        if (version is not (V31 or V34 or V35))
+            throw new ArgumentException($"The live Corp policy is {V31}, {V34} or {V35}; '{version}' is {nameof(LegacyCorpPolicy)}.", nameof(version));
         Version = version;
     }
 
@@ -337,7 +342,7 @@ public sealed partial class CorpHeuristicPolicy : IOfflinePolicy
     /// 0.55 times a game). A larger HQ raises the threshold by its extra size (C13's hand-size modifiers).
     /// </summary>
     internal static int FloodedDraw(HeuristicContext context) =>
-        context.Configuration.PolicyVersion == V34 && context.AgendaCount >= 3 + Math.Max(0, (context.Self.MaximumHandSize ?? 5) - 5)
+        context.Configuration.PolicyVersion is V34 or V35 && context.AgendaCount >= 3 + Math.Max(0, (context.Self.MaximumHandSize ?? 5) - 5)
             ? context.DrawValue + context.CreditValue : 0;
 
     private static AgentUtility Mulligan(HeuristicContext context, NumberChoiceParameters choice)
