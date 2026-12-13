@@ -15,6 +15,10 @@
       "label": "build",
       "type": "shell",
       "command": "source scripts/env.sh && dotnet build Netrunner.sln --no-restore",
+      "windows": {
+        "command": "dotnet",
+        "args": ["build", "Netrunner.sln", "--no-restore"]
+      },
       "group": {
         "kind": "build",
         "isDefault": true
@@ -22,11 +26,43 @@
       "problemMatcher": "$msCompile"
     },
     {
+      "label": "test",
+      "type": "shell",
+      "command": "source scripts/env.sh && dotnet test Netrunner.sln --no-build",
+      "windows": {
+        "command": "dotnet",
+        "args": ["test", "Netrunner.sln", "--no-build"]
+      },
+      "group": "test",
+      "problemMatcher": "$msCompile"
+    },
+    {
       "label": "open-godot",
       "type": "shell",
       "command": "source scripts/env.sh && \"$GODOT4\" --editor --path src/Netrunner.Godot",
+      "windows": {
+        "command": "powershell",
+        "args": [
+          "-NoProfile",
+          "-Command",
+          ". ./scripts/env.ps1; & $env:GODOT4 --editor --path src/Netrunner.Godot"
+        ]
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "run-game",
+      "type": "shell",
+      "command": "source scripts/env.sh && \"$GODOT4\" --path src/Netrunner.Godot",
+      "windows": {
+        "command": "powershell",
+        "args": [
+          "-NoProfile",
+          "-Command",
+          ". ./scripts/env.ps1; & $env:GODOT4 --path src/Netrunner.Godot"
+        ]
+      },
       "problemMatcher": []
     }
   ]
 }
-
