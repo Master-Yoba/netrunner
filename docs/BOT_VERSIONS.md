@@ -13,7 +13,7 @@ Updated 13 December 2026 (full history below; newest entries are at the bottom o
 - **Live constructible versions:** Corp v31, v34; Runner v27, v28, v30, v32, v35, v37 (unshipped v38/v39 candidates
   were pruned on 15 October 2026 while keeping their records below).
 - **Target pool:** Startup 2026 (`--content startup-2026`); harm guards on Core Battle Box and System Gateway.
-- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) steps N1–N5 (final track to conclusion).
+- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) — **N1 complete** (13 December 2026); next is **N2**.
 
 ## Reference costs
 
@@ -2707,3 +2707,44 @@ tests and fixtures, after chiriboga's rule that a failed idea's code goes and it
 records above stand. The live versions are Corp v31 and v34, and Runner v27, v28, v30, v32, v35 and v37; their games are
 unchanged. The heuristic track pauses here for the Vantage Point card set (the search-first plan, section 10.4). It
 resumes under [the bot plan](BOT_PLAN.md)'s next steps (19 October 2026).
+
+## N1: Startup 2026 baseline and Runner fresh-remote audit (13 December 2026)
+
+**Tooling changes:**
+- `ai-ladder --entrants` now accepts a single entrant for self-play baselines (rejecting `--stop-when-clear` with
+  fewer than two entrants).
+- Added read-only `ai-fresh-remote <games-dir>` (`RunnerFreshRemoteAudit`) to measure how often the Runner checks a
+  fresh, unadvanced face-down remote install on the immediately following Runner turn (catching basic runs, run events,
+  and abilities; splitting bare vs. iced and public-info affordable with grip ≥ 3).
+
+**Baseline run:** `ai-ladder --content startup-2026 --entrants standard --deals 400 --seed 1 --workers 12 --verify-replays-every 8`
+(Corp v34 vs. Runner v37, official content `236140cf`, pool `startup-2026-v1`):
+- **Overall:** 400 games, 0 capped, 0 errors; Corp **53.0%**, Runner **47.0%** (2m37s).
+- **Per-deck win rates:**
+  - Corp: `startup-precision-design-campaigns` 85.2% (54), `startup-zwicky-measured-response` 72.9% (48),
+    `startup-reality-plus-tags` 70.8% (48), `startup-built-to-last` 56.2% (48), `startup-melies-u` 44.2% (52),
+    `startup-editorial-tempo` 35.4% (48), `startup-au-co-upgrades` 33.3% (48), `startup-leo-glacier` 25.9% (54).
+  - Runner: `startup-zahya-runs` 61.2% (67), `startup-muslihat-clean-getaway` 50.7% (67),
+    `startup-loup-cookbook` 43.3% (67), `startup-tao-overlap` 42.4% (66), `startup-magdalene` 42.4% (66),
+    `startup-ryo-chain-reaction` 41.8% (67).
+- **Oddity lints (`ai-lint`, 400 games, 4,283 findings):**
+  - Top Corp leaks: `agenda-stolen-from-remote` **0.658/game** (263 in 184/400), `central-open-remotes-grow` 0.218/game,
+    `advanceable-ice-idle` 0.200/game, `agenda-unprotected-at-turn-end` 0.188/game, `draw-into-hq-flood` 0.110/game.
+  - Top Runner leaks: `runner-runs-on-thin-grip` 3.972/game, `runner-ends-turn-tagged` 2.460/game,
+    `remote-scored-uncontested` 1.402/game, `runner-banks-credits` 1.028/game, `runner-flatlined` 0.115/game (46/400).
+- **Belief (`ai-belief`, 20,439 slots):** above prior on every tier — Easy log-loss 3.642 (prior 3.826), top-1 9%
+  (prior 2%); Standard 3.448 (prior 3.826), top-1 15% (prior 2%); Hard 1.736 (prior 1.837), top-1 29% (prior 22%).
+- **Misplay sweep (`ai-offers`, 0% taken on high-offer cards):** confirms `Plutus` (never rezzed), `Idiosyncresis`
+  (never rezzed/advanced), and `Syailendra` (never advanced), and adds three Runner cards for N4: `Conduit` (0%
+  installed across Loup, Magdalene, Zahya), `“Knickknack” O’Brian` (0% in Magdalene, 12.4/game), and `Rent Rioters`
+  (0% in Ryo, 17.4/game).
+
+**Runner fresh-remote audit (`ai-fresh-remote`, Chiriboga T2 check):**
+- **Overall:** 2,071 fresh unadvanced remote opportunities across 400 games; **1,068 checked (51.6%)**; 770 agendas,
+  243 checked, 111 stolen.
+- **Bare remotes (0 ICE):** all 496/763 (**65.0%**); affordable (grip ≥ 3) **386/551 (70.1%)**.
+- **Iced remotes (1+ ICE):** all 572/1,308 (**43.7%**); affordable (grip ≥ 3) **378/628 (60.2%)**.
+- **Per Runner deck (affordable check rate):** Muslihat 70.5% (167/237), Ryo 71.4% (135/189), Loup 65.5% (144/220),
+  Zahya 65.3% (124/190), Tao 58.3% (102/175), Magdalene 54.8% (92/168).
+- **Verdict:** Runner v37 does **not** have chiriboga's T2 blind spot (70.1% affordable bare check rate vs. chiriboga's
+  ~10–20%). No Runner T2 fix is needed; Startup 2026 ladders are safe to judge Corp N3 changes.
