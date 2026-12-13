@@ -13,11 +13,11 @@ public static partial class CliCommands
     /// <summary>
     /// ai-llm-play --output new-dir [--content POOL] [--side corp|runner|both] [--games N] [--seed S] [--opponent ENTRANT]
     /// [--temperature T] [--top-p P] [--top-k K] [--reasoning low|medium|xhigh] [--tools none|rules|all]
-    /// [--max-tool-calls N] [--thinking-budget TOKENS] [--free-answer] [--no-defer] [--shortlist N] [--deadline-seconds S]
+    /// [--max-tool-calls N] [--thinking-budget TOKENS] [--free-answer] [--no-defer] [--stateful|--stateless] [--shortlist N] [--deadline-seconds S]
     /// [--parallel N] [--model NAME] [--rules-root DIR]. The LLM opponent (Wave 4.5, P3) plays games of a deck pool
     /// (<c>ai-ladder</c>'s <c>--content</c>, Gateway by default) against a bot, N at a time (one per server slot; one by
     /// default). The defaults are the player-facing settings of docs/LLM_OPPONENT.md: no lookups, a 400-token thinking
-    /// budget, structured answers, deferring to the heuristic among its best 3 options, and a 30 s deadline; 0 turns off
+    /// budget, structured answers, deferring to the heuristic among its best 3 options, stateful multi-turn history, and a 30 s deadline; 0 turns off
     /// a budget, a shortlist or the deadline. Each game is saved as <c>ai-ladder --save-games</c> saves it, with the
     /// LLM's decisions beside it, so ai-lint and ai-llm-review read them. Exit 0 when every game finished without a
     /// stall or an error, 1 otherwise, 2 for invalid arguments.
@@ -29,7 +29,7 @@ public static partial class CliCommands
         // The defaults are the client's opponent (LlmPlayerOpponent, docs/LLM_OPPONENT.md); each flag turns one off.
         int games = 2, firstGame = 0, parallel = 1;
         int? thinkingBudget = LlmPlayerOpponent.Sampling.ThinkingBudget, shortlist = LlmPlayerOpponent.Shortlist, maxToolCalls = null;
-        bool structured = LlmPlayerOpponent.Settings.StructuredAnswer, defer = LlmPlayerOpponent.Settings.Defer;
+        bool structured = LlmPlayerOpponent.Settings.StructuredAnswer, defer = LlmPlayerOpponent.Settings.Defer, stateful = LlmPlayerOpponent.Settings.StatefulSession;
         TimeSpan? deadline = LlmPlayerOpponent.Settings.Deadline;
         ulong seed = 1;
         double? temperature = LlmPlayerOpponent.Sampling.Temperature, topP = LlmPlayerOpponent.Sampling.TopP;
@@ -69,6 +69,8 @@ public static partial class CliCommands
                         break;
                     case "--free-answer": structured = false; break;
                     case "--no-defer": defer = false; break;
+                    case "--stateful": stateful = true; break;
+                    case "--stateless": stateful = false; break;
                     case "--shortlist":
                         shortlist = int.Parse(Next(), NumberStyles.None, CultureInfo.InvariantCulture) is var size and > 0 ? size : null;
                         break;
@@ -105,12 +107,12 @@ public static partial class CliCommands
 
         Directory.CreateDirectory(destination);
         var sampling = new LlmSampling(temperature, topP, topK, null, reasoning, ThinkingBudget: thinkingBudget);
-        var settings = new ModelDeciderSettings(tools == "none" ? 0 : maxToolCalls ?? 3, tools == "all", structured, deadline, defer);
+        var settings = new ModelDeciderSettings(tools == "none" ? 0 : maxToolCalls ?? 3, tools == "all", structured, deadline, defer, stateful);
         RulesIndex? rules = File.Exists(Path.Combine(rulesRoot, "index.json")) ? RulesIndex.Load(rulesRoot) : null;
         using var client = new OpenAiCompatibleChatClient(options);
         IReadOnlyList<string> contents = RulesFuzzRunner.ContentIds(pool);
         TextWriter progress = TextWriter.Synchronized(error);
-        var played = new (LadderGameResult Result, List<LlmOpponentDecision> Decisions, string Line)[games];
+        var played = new (LadderGameResult Result, bool LlmCorp, List<LlmOpponentDecision> Decisions, string Line)[games];
         Parallel.ForEachAsync(Enumerable.Range(0, games), new ParallelOptions { MaxDegreeOfParallelism = parallel }, async (slot, cancellationToken) =>
         {
             int number = firstGame + slot;
@@ -130,24 +132,40 @@ public static partial class CliCommands
             File.WriteAllText(Path.Combine(destination, game.Id.Replace('~', '_') + ".llm.json"),
                 EngineJson.Serialize(new { schemaVersion = 1, game = game.Id, model = options.Model, sampling, settings, shortlist, decisions }));
             string winner = result.Error is not null ? "error" : result.Capped ? "capped" : result.CorpScore == 1 ? "Corp" : "Runner";
-            played[slot] = (result, decisions, FormattableString.Invariant(
+            played[slot] = (result, llmCorp, decisions, FormattableString.Invariant(
                 $"ai-llm-play {game.Id}: LLM {(llmCorp ? "Corp" : "Runner")}, winner {winner}, {result.Actions} actions, {decisions.Count} asked, {decisions.Count(decision => decision.Outcome == "model" && decision.Chosen != decision.Advised)} overrode the heuristic, {decisions.Count(decision => decision.Outcome == "invalid")} invalid, {decisions.Count(decision => decision.Outcome == "failed")} failed, {(DateTime.UtcNow - started).TotalSeconds:0}s{(result.Error is null ? "" : $": {result.Error}")}"));
         }).GetAwaiter().GetResult();
 
         int failures = 0, asked = 0, invalid = 0, failed = 0, overrode = 0;
+        int wins = 0, corpWins = 0, corpGames = 0, runnerWins = 0, runnerGames = 0;
         double seconds = 0;
-        foreach ((LadderGameResult result, List<LlmOpponentDecision> decisions, string line) in played)
+        var latencies = new List<double>();
+        foreach ((LadderGameResult result, bool llmCorp, List<LlmOpponentDecision> decisions, string line) in played)
         {
             if (result.Capped || result.Error is not null) failures++;
+            else
+            {
+                bool won = llmCorp ? result.CorpScore == 1 : result.CorpScore == 0;
+                if (won) wins++;
+                if (llmCorp) { corpGames++; if (won) corpWins++; }
+                else { runnerGames++; if (won) runnerWins++; }
+            }
             asked += decisions.Count;
             invalid += decisions.Count(decision => decision.Outcome == "invalid");
             failed += decisions.Count(decision => decision.Outcome == "failed");
             overrode += decisions.Count(decision => decision.Outcome == "model" && decision.Chosen != decision.Advised);
-            seconds += decisions.Sum(decision => decision.Seconds);
+            foreach (LlmOpponentDecision decision in decisions)
+            {
+                seconds += decision.Seconds;
+                latencies.Add(decision.Seconds);
+            }
             output.WriteLine(line);
         }
+        latencies.Sort();
+        double median = latencies.Count == 0 ? 0 : latencies[latencies.Count / 2];
+        double max = latencies.Count == 0 ? 0 : latencies[^1];
         output.WriteLine(FormattableString.Invariant(
-            $"ai-llm-play games={games} stalls-or-errors={failures} asked={asked} overrode={overrode} invalid={invalid} failed={failed} model-seconds={seconds:0} output={Path.GetFullPath(destination)}"));
+            $"ai-llm-play games={games} wins={wins}/{corpGames + runnerGames} (corp {corpWins}/{corpGames}, runner {runnerWins}/{runnerGames}) stalls-or-errors={failures} asked={asked} overrode={overrode} invalid={invalid} failed={failed} median-s={median:0.0} max-s={max:0.0} model-seconds={seconds:0} output={Path.GetFullPath(destination)}"));
         return failures == 0 ? 0 : 1;
 
         static LlmOpponentAgent WithProgress(LlmOpponentAgent agent, string id, TextWriter error)

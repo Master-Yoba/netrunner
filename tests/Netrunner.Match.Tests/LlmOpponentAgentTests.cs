@@ -85,6 +85,75 @@ public sealed class LlmOpponentAgentTests
             model.ToolReplies);
     }
 
+    [Fact]
+    public async Task StatefulSessionKeepsHistoryRollsBackFailuresAndCompacts()
+    {
+        var model = new StatefulTestModel();
+        var decider = new ModelDecider(model, new LlmSampling(),
+            settings: new ModelDeciderSettings(MaxToolCalls: 0, CardText: false, StructuredAnswer: true, StatefulSession: true));
+
+        // 1: valid decision -> 2 messages (system + user1).
+        model.NextOutcome = "ok";
+        StrategicVerdict first = await decider.DecideAsync(Netrunner.Core.PlayerSide.Corp, "Turn 1", 2, CancellationToken.None);
+        Assert.Equal(1, first.Option);
+        Assert.Equal(2, model.MessageCounts[^1]);
+
+        // 2: transport error -> 4 messages sent, history stays at 3 (system + pair 1).
+        model.NextOutcome = "throw";
+        StrategicVerdict failed = await decider.DecideAsync(Netrunner.Core.PlayerSide.Corp, "Turn 2 fail", 2, CancellationToken.None);
+        Assert.Null(failed.Option);
+        Assert.NotNull(failed.Failure);
+        Assert.Equal(4, model.MessageCounts[^1]);
+
+        // 3: invalid twice -> history still stays at 3.
+        model.NextOutcome = "invalid";
+        StrategicVerdict invalid = await decider.DecideAsync(Netrunner.Core.PlayerSide.Corp, "Turn 3 invalid", 2, CancellationToken.None);
+        Assert.Null(invalid.Option);
+        Assert.Null(invalid.Failure);
+
+        // 4: valid decision -> still sees 4 messages (system + pair 1 + user4), no leaked failures.
+        model.NextOutcome = "ok";
+        StrategicVerdict recovered = await decider.DecideAsync(Netrunner.Core.PlayerSide.Corp, "Turn 4", 2, CancellationToken.None);
+        Assert.Equal(1, recovered.Option);
+        Assert.Equal(4, model.MessageCounts[^1]);
+        Assert.Equal(0, decider.HistoryGeneration);
+
+        // 5..83: push past 80 pairs so compaction runs once and keeps system + 60 latest pairs.
+        for (int turn = 5; turn <= 83; turn++)
+        {
+            StrategicVerdict step = await decider.DecideAsync(Netrunner.Core.PlayerSide.Corp, $"Turn {turn}", 2, CancellationToken.None);
+            Assert.Equal(1, step.Option);
+        }
+        Assert.Equal(1, decider.HistoryGeneration);
+
+        StrategicVerdict afterCompact = await decider.DecideAsync(Netrunner.Core.PlayerSide.Corp, "Turn 84", 2, CancellationToken.None);
+        Assert.Equal(1, afterCompact.Option);
+        Assert.Equal(1 + 60 * 2 + 1, model.MessageCounts[^1]);
+        Assert.Equal("system", model.LastFirstRole);
+    }
+
+    [Fact]
+    public async Task StatefulAgentUsesDeltaGlossaryAndOmitsRecentChoices()
+    {
+        if (CardDataResource.EmbeddedMode != CardDataResource.OfficialMode) return;
+        var model = new StatefulTestModel();
+        LlmOpponentAgent? corp = null;
+        var game = new LadderGame("llm-vs-standard-stateful-test", "gateway-quick-and-dirty~gateway-party-hard", 7UL, "llm", "standard");
+        LadderGameResult result = await RatingLadder.PlayAsync(game, RatingLadder.DefaultActionCap, _ => { },
+            (entrant, side, definition) => entrant == "llm"
+                ? corp = LlmOpponentAgent.Create(side, definition, model, LlmPlayerOpponent.Sampling, settings: LlmPlayerOpponent.Settings, shortlist: LlmPlayerOpponent.Shortlist)
+                : RatingLadder.CreateAgent(entrant, side, definition));
+
+        Assert.Null(result.Error);
+        Assert.False(result.Capped);
+        Assert.NotNull(corp);
+        Assert.True(model.Prompts.Count > 5);
+        Assert.True(model.MessageCounts[^1] > model.MessageCounts[0]);
+        Assert.Contains("Cards in view:", model.Prompts[0], StringComparison.Ordinal);
+        Assert.All(model.Prompts, prompt => Assert.DoesNotContain("Your recent choices:", prompt, StringComparison.Ordinal));
+        Assert.Contains(model.Prompts.Skip(1), prompt => !prompt.Contains("Cards in view:", StringComparison.Ordinal));
+    }
+
     /// <summary>Always picks the last option offered, and keeps how many there were.</summary>
     private sealed class LastOptionDecider : IStrategicDecider
     {
@@ -111,6 +180,27 @@ public sealed class LlmOpponentAgentTests
                 ? new LlmChatMessage("assistant", null, [new LlmToolCall($"call-{_calls}", "look", arguments[_calls++])])
                 : new LlmChatMessage("assistant", "{\"option\": 1, \"reason\": \"done looking\"}");
             return Task.FromResult(new LlmChatResponse(message, "stop", new LlmUsage(10, 5)));
+        }
+    }
+
+    /// <summary>Records message counts and latest user prompts for stateful-session tests.</summary>
+    private sealed class StatefulTestModel : ILlmChatClient
+    {
+        public string NextOutcome { get; set; } = "ok";
+        public List<int> MessageCounts { get; } = [];
+        public List<string> Prompts { get; } = [];
+        public string? LastFirstRole { get; private set; }
+
+        public Task<LlmChatResponse> CompleteAsync(LlmChatRequest request, CancellationToken cancellationToken = default)
+        {
+            MessageCounts.Add(request.Messages.Count);
+            LastFirstRole = request.Messages[0].Role;
+            Prompts.Add(request.Messages[^1].Content!);
+            if (NextOutcome == "throw") throw new HttpRequestException("Simulated outage.");
+            string answer = NextOutcome == "invalid"
+                ? "{\"option\": 99, \"reason\": \"out of range\"}"
+                : "{\"option\": 1, \"reason\": \"ok\"}";
+            return Task.FromResult(new LlmChatResponse(new LlmChatMessage("assistant", answer), "stop", new LlmUsage(10, 5)));
         }
     }
 
