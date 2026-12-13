@@ -32,8 +32,12 @@ public interface IStrategicDecider
 /// Makes the heuristic's choice the default, to leave only for a gain the model can name: free overrides lost more
 /// games than they won against the heuristic alone (the latency sweep's 16 Gateway deals).
 /// </param>
+/// <param name="StatefulSession">
+/// Keeps one multi-turn chat history across the game (leveraging long-context KV caches such as Qwen4 Strata 400K)
+/// instead of starting a fresh 2-message chat on every click.
+/// </param>
 public sealed record ModelDeciderSettings(int MaxToolCalls = 3, bool CardText = true, bool StructuredAnswer = false, TimeSpan? Deadline = null,
-    bool Defer = false);
+    bool Defer = false, bool StatefulSession = false);
 
 /// <summary>
 /// Asks a model over an OpenAI-compatible chat, one conversation per decision, with a rules summary, the rules for
@@ -50,6 +54,15 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
         "Searches the Netrunner comprehensive rules by rule number or a few words.", ToolSchema("query", "A rule number or a few words."));
 
     private readonly ModelDeciderSettings _settings = settings ?? new();
+    private List<LlmChatMessage>? _history;
+    private const int MaxHistoryMessages = 161; // 1 system + 80 decision pairs
+    private const int CompactedHistoryPairs = 60;
+
+    /// <summary>Whether this decider keeps multi-turn conversation history across decisions in a game.</summary>
+    public bool StatefulSession => _settings.StatefulSession;
+
+    /// <summary>Incremented whenever <see cref="StatefulSession"/> compacts older turns out of history.</summary>
+    public int HistoryGeneration { get; private set; }
 
     /// <summary>The lookups offered: card text unless turned off, and the rules when there are rules to search.</summary>
     public IReadOnlyList<LlmTool> Tools { get; } = (settings ?? new()).MaxToolCalls == 0 ? []
@@ -57,11 +70,22 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
 
     public async Task<StrategicVerdict> DecideAsync(PlayerSide side, string request, int options, CancellationToken cancellationToken)
     {
-        var messages = new List<LlmChatMessage>
+        LlmChatMessage userMessage = LlmChatMessage.User(
+            request + LlmRulesPrimer.RulesFor(request, rules) + "Answer with {\"option\": <number>, \"reason\": \"one sentence\"}.");
+        List<LlmChatMessage> messages;
+        if (_settings.StatefulSession)
         {
-            LlmChatMessage.System(SystemPrompt(side, Lookups(), _settings.Defer)),
-            LlmChatMessage.User(request + LlmRulesPrimer.RulesFor(request, rules) + "Answer with {\"option\": <number>, \"reason\": \"one sentence\"}."),
-        };
+            _history ??= [LlmChatMessage.System(SystemPrompt(side, Lookups(), _settings.Defer))];
+            messages = [.. _history, userMessage];
+        }
+        else
+        {
+            messages =
+            [
+                LlmChatMessage.System(SystemPrompt(side, Lookups(), _settings.Defer)),
+                userMessage,
+            ];
+        }
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (_settings.Deadline is { } limit) deadline.CancelAfter(limit);
         int toolCalls = 0;
@@ -73,7 +97,24 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
                 toolCalls += used;
                 if (error is not null) return new StrategicVerdict(null, null, error, toolCalls);
                 (int? choice, string? reason) = Parse(answer, options);
-                if (choice is not null) return new StrategicVerdict(choice, reason, null, toolCalls);
+                if (choice is not null)
+                {
+                    if (_settings.StatefulSession && _history is not null)
+                    {
+                        _history.Add(userMessage);
+                        _history.Add(new LlmChatMessage("assistant", answer));
+                        if (_history.Count > MaxHistoryMessages)
+                        {
+                            int remove = _history.Count - (1 + CompactedHistoryPairs * 2);
+                            if (remove > 0)
+                            {
+                                _history.RemoveRange(1, remove);
+                                HistoryGeneration++;
+                            }
+                        }
+                    }
+                    return new StrategicVerdict(choice, reason, null, toolCalls);
+                }
                 messages.Add(LlmChatMessage.User($"That wasn't a valid answer. Reply with only {{\"option\": <a number from 1 to {options}>, \"reason\": \"...\"}}."));
             }
         }
