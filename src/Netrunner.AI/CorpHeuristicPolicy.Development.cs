@@ -50,7 +50,7 @@ public sealed partial class CorpHeuristicPolicy
             // v33 (C01, C02): the layer an agenda waiting in HQ is waiting for, on the empty remote the Runner gets into.
             // The review of #137: on any remote without an agenda in its root (an upgrade may be there), the destinations the
             // agenda waits for, and only while its rez, modifiers included, is affordable.
-            if (context.Configuration.PolicyVersion == V34 && !install.CreateNewRemote && server is { Kind: ServerKind.Remote }
+            if (context.Configuration.PolicyVersion is V34 or V35 && !install.CreateNewRemote && server is { Kind: ServerKind.Remote }
                 && !server.Root.Any(value => context.Definition(value)?.Agenda is not null)
                 && context.AgendaCount > 0 && context.Self.Credits - install.CreditCost >= ice.RezCost + IceRezModifier(context)
                 && RunnerGetsIn(context, server, 0))
@@ -113,7 +113,7 @@ public sealed partial class CorpHeuristicPolicy
             // v33 (bot plan H3 batch 7, the guide's C01, C02): a flooded HQ still lets an agenda out, but not into a server the
             // Runner gets into while the Corp holds ICE it can put there and rez: the ICE goes in this turn and the agenda
             // behind it the next (54% of the remote steals were behind one rezzed ICE, often from a Corp on 10 credits or more).
-            if (!agendaWaits && context.Configuration.PolicyVersion == V34 && !scoreableNow && !nakedAgenda && server is not null
+            if (!agendaWaits && context.Configuration.PolicyVersion is V34 or V35 && !scoreableNow && !nakedAgenda && server is not null
                 && ProtectionInHand(context, server)
                 && RunnerGetsIn(context, server, install.CreditCost + definition.Printed.AdvancementRequirement))
                 agendaWaits = true;
@@ -406,6 +406,14 @@ public sealed partial class CorpHeuristicPolicy
         int counters = card.AdvancementCounters ?? 0;
         int threshold = definition.Ice!.ValueModifiers?.Where(modifier => modifier.Source == BehaviorValueSourceKind.CounterThreshold
             && modifier.CounterName == "advancement").Select(modifier => modifier.Threshold ?? 0).DefaultIfEmpty(0).Max() ?? 0;
+        // v35 (bot plan N4): ICE whose advancement payoff is a trigger threshold (Syailendra at 3 counters) grows too.
+        if (context.Configuration.PolicyVersion == V35)
+        {
+            int triggerThreshold = definition.Behavior?.Triggers
+                .Where(trigger => trigger.Requirement?.Kind == BehaviorConditionKind.SourceAdvancementAtLeast)
+                .Select(trigger => trigger.Requirement?.Value ?? 0).DefaultIfEmpty(0).Max() ?? 0;
+            threshold = Math.Max(threshold, triggerThreshold);
+        }
         if (threshold <= 0 || counters >= threshold) return Value(-30, "advance/ice-already-grown", approximate: true);
         if (context.Self.Credits - 1 < context.RezReserve) return Value(-40, "advance/ice-keeps-rez-budget", approximate: true);
         AgentServer? server = context.ServerOf(card.Id);
@@ -593,6 +601,17 @@ public sealed partial class CorpHeuristicPolicy
             int perTurn = definition.Behavior?.Triggers.Where(trigger => trigger.Occurrence == OccurrenceKind.TurnBegin)
                 .SelectMany(trigger => trigger.Instructions).Where(instruction => instruction.Kind == BehaviorInstructionKind.GainCredits)
                 .Sum(instruction => instruction.Amount) ?? 0;
+            // v35 (bot plan N4): a TurnBegin asset that replays transactions from Archives (Plutus) pays when Archives
+            // holds at least two transactions and HQ holds enough non-agenda cards to pay its trash-3 rez cost safely.
+            if (context.Configuration.PolicyVersion == V35 && perTurn == 0
+                && definition.Behavior?.Triggers.Any(trigger => trigger.Occurrence == OccurrenceKind.TurnBegin
+                    && HeuristicContext.Flatten(trigger.Instructions).Any(instruction => instruction.Kind == BehaviorInstructionKind.PlayCard)) == true)
+            {
+                int transactionsInArchives = context.Features.Board.CorpDiscard
+                    .Count(discarded => context.Definition(discarded)?.Printed.Subtypes.Contains("transaction", StringComparer.OrdinalIgnoreCase) == true);
+                int nonAgendasInHq = context.Features.Hand.Length - context.AgendaCount;
+                if (transactionsInArchives >= 2 && nonAgendasInHq >= 3) perTurn = 3;
+            }
             if (futureIncome == 0 && immediateDraw == 0 && perTurn == 0) return Value(-10, "rez/no-current-payoff", approximate: true);
             // v12 (self-play review, 28 September): an economy asset rezzed mid-way through the Runner's
             // turn shows it to a Runner who can still run and trash it; it waits for the last windows

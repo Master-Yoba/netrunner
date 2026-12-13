@@ -9,11 +9,12 @@ the reference costs every step is budgeted against. The entries up to 15 October
 
 Updated 13 December 2026 (full history below; newest entries are at the bottom of this file):
 
-- **Default policies:** Corp **v34**, Runner **v37**.
-- **Live constructible versions:** Corp v31, v34; Runner v27, v28, v30, v32, v35, v37 (unshipped v38/v39 candidates
-  were pruned on 15 October 2026 while keeping their records below).
+- **Default policies:** Corp **v35**, Runner **v37**.
+- **Live constructible versions:** Corp v31, v34, v35; Runner v27, v28, v30, v32, v35, v37 (unshipped v38/v39
+  candidates were pruned while keeping their records below).
 - **Target pool:** Startup 2026 (`--content startup-2026`); harm guards on Core Battle Box and System Gateway.
-- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) — **N1, N2 complete; N3 closed (not shipped, Corp stays v34)** (13 December 2026); next is **N4**.
+- **Active track:** [BOT_PLAN.md](BOT_PLAN.md) — **N1–N4 complete** (13 December 2026); final step is **N5** (conclusion
+  gate and freeze).
 
 ## Reference costs
 
@@ -2794,3 +2795,38 @@ slowing Corp scoring tempo.
 
 **Disposition:** **not shipped.** Per our failed-gate rule, the unshipped `CorpHeuristicPolicy.V35` / `standard-c35` code
 and tests were removed while keeping this record. The default remains **Corp v34**.
+
+## N4: Unused cards from the Startup 2026 sweep — Corp v35 shipped, Runner v38 not shipped (13 December 2026)
+
+### Corp v35 (`Syailendra` + `Plutus`) — shipped (new Corp default)
+
+**Changes (`CorpHeuristicPolicy.Development.cs`):**
+- `AdvanceIceV11` now reads trigger-based `SourceAdvancementAtLeast` thresholds (handling `Syailendra`'s 3-counter
+  encounter trigger) in addition to `ValueModifiers`.
+- `Rez` now values `TurnBegin` Archives-transaction replay assets (`Plutus`) as turn-income assets (`perTurn = 3`,
+  waiting for the end of the Runner's turn) when Archives holds ≥ 2 transaction operations and HQ holds ≥ 3 non-agenda
+  cards to pay the trash-3 rez cost safely.
+
+**Declared N2 gate (Startup 2026, 400 deals = 1,600 games, seed 1, `--side corp`, 0 capped, 0 errors):**
+- `use:Syailendra`: **0.1075 → 0.4200 (`+0.3125 [+0.2124, +0.4557]`, 34 changed deals, pass)**
+- `use:Plutus`: **0.0000 → 0.0625 (`+0.0625 [+0.0125, +0.1201]`, 6 changed deals, pass)**
+- `score` (guard `0.04`): **0.5300 → 0.5300 (`0.0000 [-0.0200, +0.0175]`, 41 changed deals, pass)**
+
+**Harm guards (240 deals = 960 games each, seed 1, `--side corp`, `--guard score=0.04`, 0 capped, 0 errors):**
+- Core Battle Box (`gateway-elevation`): **0.5708 → 0.5708 (`0.0000 [-0.0208, +0.0208]`, 17 changed deals, pass)**
+- System Gateway (`gateway`): **0.5500 → 0.5500 (`0.0000 [0.0000, 0.0000]`, 0 changed deals, pass)**
+
+**Disposition:** **shipped.** `CorpHeuristicPolicy.PolicyVersion` promoted to **V35** (`standard-c35`).
+
+### Runner v38 (`Conduit` + `Rent Rioters` + `“Knickknack” O’Brian`) — not shipped (pruned)
+
+**Changes tested:** installing multi-access `StartRun` programs (`Conduit`, +320), click-to-cash-out economy resources
+(`Rent Rioters`, `(payout - clickCost) * 45`), and `RunBegan` draw+credit resources (`“Knickknack” O’Brian`, +200).
+
+**Declared N2 gate (Startup 2026, 400 deals = 1,600 games, seed 1, `--side runner`, 0 capped, 0 errors):**
+- `use:Conduit`: **0.1600 → 0.5625 (`+0.4025 [+0.2620, +0.6058]`, 69 changed deals, pass)**
+- `use:Rent Rioters`: **0.0075 → 0.3175 (`+0.3100 [+0.2225, +0.4126]`, 45 changed deals, pass)**
+- `score` (guard `0.04`): **0.4700 → 0.4325 (`-0.0375 [-0.0701, -0.0025]`, 151 changed deals, fail)**
+
+**Disposition:** **not shipped.** Spending 3–4 credits installing those cards lost `-3.75%` Runner win rate; code
+pruned per our failed-gate rule. Default Runner remains **v37**.

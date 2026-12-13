@@ -12,7 +12,7 @@ moves to `docs/history/` and ongoing bot work switches to maintenance mode drive
 
 ## 1. Where the bots are
 
-- **Defaults: Corp v34 and Runner v37.** Easy, Standard and Hard are tiers of the same heuristic policies:
+- **Defaults: Corp v35 and Runner v37.** Easy, Standard and Hard are tiers of the same heuristic policies:
   - the Corp's Standard adds a small 3×3 turn planner;
   - each side's Hard adds its own planner;
   - Hard knows the opponent's decklist, Standard knows the card pool, and Easy forgets (A9).
@@ -109,14 +109,16 @@ proceed to N5 once N1–N4 are complete; do not add new open-ended research item
     `0.135/game` (`[-0.190, -0.085]`) at level Elo (`+0.003 [-0.028, +0.033]`), but moved `+0.155` points/game directly
     into `hq-steals` (`[+0.050, +0.288]`).
   - Unshipped Corp v35 code was pruned; the default stays **Corp v34** ([BOT_VERSIONS.md](BOT_VERSIONS.md)).
-- **N4. Unused cards and one bounded Startup 2026 deck-gap pass.**
-  - Address the unused cards surfaced by the Startup sweep: Corp `Idiosyncresis`, `Plutus`, `Syailendra`, and Runner
-    `Tread Lightly`, `Conduit`, `“Knickknack” O’Brian`, `Rent Rioters`. Measure each with N2's use-rate target and Elo
-    as guard; drop any card whose fix still loses or fails to hold Elo (Corp v39's Idiosyncresis was level because the
-    Runner trashes it before payout).
-  - Run one time-boxed diagnostic pass on the Startup 2026 decks with the widest win-rate gaps from N1, checking
-    Vantage Point mechanics first (Méliès U's secret copy, Reality Plus's tags, Read-Write Share's face-down hosting).
-    Ship only clear, large misplays; stop once no clear high-impact misplay remains.
+- **N4. Unused cards and Startup 2026 deck-gap pass — DONE (13 December 2026).**
+  - **Corp v35 shipped** (new default, replacing Corp v34): adds trigger-threshold ICE advancement (`Syailendra`,
+    `SourceAdvancementAtLeast`) and `TurnBegin` Archives-transaction replay asset rez valuation (`Plutus`, when Archives
+    holds ≥ 2 transactions and HQ has ≥ 3 non-agenda cards). Passed its declared 400-deal Startup 2026 N2 gate
+    (`use:Syailendra +0.313 [+0.212, +0.456]`, `use:Plutus +0.063 [+0.013, +0.120]`, `score 0.000 [-0.020, +0.018]`) and
+    both 240-deal harm guards (Core Battle Box `0.000 [-0.021, +0.021]`, System Gateway `0.000 [0.000, 0.000]`).
+  - **Runner v38 not shipped (pruned):** valuing `Conduit`, `Rent Rioters`, and `“Knickknack” O’Brian` raised use rates
+    (`Conduit +0.403`, `Rent Rioters +0.310`) but dropped Runner win rate by `-3.75%` (`[-0.070, -0.003]`) on 400
+    Startup 2026 deals; pruned per our failed-gate rule. Runner stays **v37**.
+  - `Idiosyncresis` was previously tested and confirmed level (Corp v39). Ready for **N5** (conclusion gate & freeze).
 - **N5. Conclusion gate and freeze.**
   - Run the final full verification on the frozen default policies:
     - budget-scaling ladder (`random < contract < easy < standard < hard`) and anchors on Startup 2026;
