@@ -210,9 +210,22 @@ public sealed class MatchCoordinatorTests
                 BehaviorCatalog behavior = document.CreateBehaviorCatalog(GatewayBehaviorCatalog.Create());
                 SessionRecoveryResult recovered = SessionTrace.Recover(directory!, behavior);
                 Assert.False(recovered.HasInterruptedAction);
+                // The coordinator still holds the journal open; Windows
+                // requires a share mode compatible with the writer.
+                string journalText;
+                using (FileStream journal = new(
+                           Path.Combine(directory!, SessionTrace.JournalFileName),
+                           FileMode.Open,
+                           FileAccess.Read,
+                           FileShare.ReadWrite))
+                using (var journalReader = new StreamReader(journal))
+                {
+                    journalText = journalReader.ReadToEnd();
+                }
+
                 Assert.Contains(
                     "\"rejection\"",
-                    File.ReadAllText(Path.Combine(directory!, SessionTrace.JournalFileName)),
+                    journalText,
                     StringComparison.Ordinal);
             }
         }

@@ -785,7 +785,13 @@ public sealed class SessionTrace : IDisposable
         byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(path);
+            // A live session may still hold the journal open for auditing.
+            // Windows enforces share modes, so the audit declares a share
+            // compatible with the writer instead of File.ReadAllBytes'
+            // default FileShare.Read, which would conflict on Windows.
+            using FileStream journal = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            bytes = new byte[checked((int)journal.Length)];
+            journal.ReadExactly(bytes);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
