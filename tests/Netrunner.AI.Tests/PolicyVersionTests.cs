@@ -38,11 +38,11 @@ public sealed class PolicyVersionTests
         {
             IOfflinePolicy policy = OfflinePolicies.Create(OfflinePolicies.Configure(side, "standard", 7, version));
             Assert.Equal(version, policy.Version);
-            // The shipped versions stay live beside the defaults, Runner v37 and Corp v34: Runner v27 so the regret suite can
-            // compare it with v28 (S1.5 follow-up), and the ones bot plan H3 shipped. Versions never shipped were removed.
+            // The shipped versions stay live beside the defaults, Runner v37 and Corp v35: Runner v27 so the regret suite can
+            // compare it with v28 (S1.5 follow-up), and the ones bot plan H3/N4 shipped. Versions never shipped were removed.
             Type expected = version == live || side == PlayerSide.Runner
                 && version is RunnerHeuristicPolicy.V27 or RunnerHeuristicPolicy.V28 or RunnerHeuristicPolicy.V30 or RunnerHeuristicPolicy.V32 or RunnerHeuristicPolicy.V35
-                || side == PlayerSide.Corp && version is CorpHeuristicPolicy.V31
+                || side == PlayerSide.Corp && version is CorpHeuristicPolicy.V31 or CorpHeuristicPolicy.V34
                 ? side == PlayerSide.Corp ? typeof(CorpHeuristicPolicy) : typeof(RunnerHeuristicPolicy)
                 : side == PlayerSide.Corp ? typeof(LegacyCorpPolicy) : typeof(LegacyRunnerPolicy);
             Assert.IsType(expected, policy);
@@ -54,6 +54,7 @@ public sealed class PolicyVersionTests
         if (side == PlayerSide.Runner) Assert.Throws<ArgumentException>(() => new LegacyRunnerPolicy(RunnerHeuristicPolicy.V35));
         if (side == PlayerSide.Runner) Assert.Throws<ArgumentException>(() => new LegacyRunnerPolicy(RunnerHeuristicPolicy.V37));
         if (side == PlayerSide.Corp) Assert.Throws<ArgumentException>(() => new LegacyCorpPolicy(CorpHeuristicPolicy.V34));
+        if (side == PlayerSide.Corp) Assert.Throws<ArgumentException>(() => new LegacyCorpPolicy(CorpHeuristicPolicy.V35));
     }
 
     /// <summary>
@@ -103,7 +104,7 @@ public sealed class PolicyVersionTests
     public void LatestVersionsAreTheDefaultsAndUnknownVersionsFail()
     {
         Assert.Equal(RunnerHeuristicPolicy.V37, OfflinePolicies.Configure(PlayerSide.Runner, "standard", 1).PolicyVersion);
-        Assert.Equal(CorpHeuristicPolicy.V34, OfflinePolicies.Configure(PlayerSide.Corp, "standard", 1).PolicyVersion);
+        Assert.Equal(CorpHeuristicPolicy.V35, OfflinePolicies.Configure(PlayerSide.Corp, "standard", 1).PolicyVersion);
         Assert.Throws<ArgumentException>(() => new LegacyRunnerPolicy("runner-heuristic-v39"));
         Assert.Throws<ArgumentException>(() => OfflinePolicies.Configure(PlayerSide.Runner, "standard", 1, "runner-heuristic-v39"));
         Assert.Throws<ArgumentException>(() => OfflinePolicies.Configure(PlayerSide.Corp, "standard", 1, "corp-heuristic-v1"));
