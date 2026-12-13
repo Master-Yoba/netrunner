@@ -102,7 +102,7 @@ public static class SimulationFixtureJson
         }
 
         stream.WriteByte((byte)'\n');
-        return Encoding.UTF8.GetString(stream.ToArray());
+        return Encoding.UTF8.GetString(LfNewLines.Normalize(stream.ToArray()));
     }
 
     private static SimulationFixtureDocument Parse(JsonElement root)

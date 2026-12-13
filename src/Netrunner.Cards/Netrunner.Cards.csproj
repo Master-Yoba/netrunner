@@ -69,6 +69,9 @@
     <NetrunnerCardDataMode Condition="'$(NetrunnerCardDataMode)' == ''">synthetic</NetrunnerCardDataMode>
     <NetrunnerCardDataGeneratedFile>$(MSBuildProjectDirectory)/obj/$(Configuration)/$(TargetFramework)/Netrunner.CardData/GeneratedCardData.g.cs</NetrunnerCardDataGeneratedFile>
     <NetrunnerCardDataBuildScript>$(MSBuildProjectDirectory)/../../scripts/build-card-data.py</NetrunnerCardDataBuildScript>
+    <!-- Windows ships "python" (the "python3" name is usually a disabled
+         Store alias); Unix hosts keep python3. Callers may still override. -->
+    <NetrunnerPythonCommand Condition="'$(NetrunnerPythonCommand)' == '' and '$(OS)' == 'Windows_NT'">python</NetrunnerPythonCommand>
     <NetrunnerPythonCommand Condition="'$(NetrunnerPythonCommand)' == ''">python3</NetrunnerPythonCommand>
   </PropertyGroup>
 
