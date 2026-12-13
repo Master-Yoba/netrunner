@@ -142,6 +142,11 @@ public static partial class CliCommands
             return RunAiBelief(args, output, error);
         }
 
+        if (args.Length > 0 && args[0] == "ai-fresh-remote")
+        {
+            return RunAiFreshRemote(args, output, error);
+        }
+
         if (args.Length > 0 && args[0] == "ai-offers")
         {
             return RunAiOffers(args, output, error);
@@ -308,6 +313,7 @@ public static partial class CliCommands
             + "ai-ladder-diff <games-dir> --baseline E --candidate E [--workers N] [--top N] [--examples N] [--reasons] | "
             + "ai-offers <games-dir> [--entrant E] [--workers N] [--json] | "
             + "ai-belief <games-dir> [--games N] [--json] | "
+            + "ai-fresh-remote <games-dir> [--workers 1..64] [--examples N] [--json] | "
             + "card-vocabulary [--json] | "
             + "ai-codex-play --output new-dir [--side corp|runner|both] [--games N] [--seed S] [--model gpt-6.1-sol] [--print-deals] [--print-prompt corp|runner] | ai-mcp-game --content ID --side corp|runner --output new-dir | "
             + "ai-codex-review <games-dir> --side corp|runner --output new-dir [--game ID]... [--games N] [--model gpt-6.1-sol] [--reasoning low|medium|high] | "

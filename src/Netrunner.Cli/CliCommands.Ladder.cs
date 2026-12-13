@@ -17,7 +17,8 @@ public static partial class CliCommands
     /// --stop-when-clear it stops after any batch where every seat's difference is clear at 99%.
     /// --verify-replays-every N (bot plan S0.2; default 8, as fuzz uses) checks every Nth game as it is played (the
     /// per-action save-and-reload and the replay's verification) and plays the rest unchecked; 1 checks every game. A
-    /// capped game's replay is always verified.
+    /// capped game's replay is always verified. A single --entrants value plays a self-play baseline (the entrant against
+    /// itself in both seats); it has no seat differences to separate or clear, so --stop-when-clear is rejected for it.
     /// </summary>
     private static int RunAiLadder(string[] args, TextWriter output, TextWriter error)
     {
@@ -59,9 +60,9 @@ public static partial class CliCommands
                         break;
                     case "--entrants" when index + 1 < args.Length:
                         entrants = args[++index].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                        if (entrants.Length < 2 || entrants.Distinct(StringComparer.Ordinal).Count() != entrants.Length
+                        if (entrants.Length < 1 || entrants.Distinct(StringComparer.Ordinal).Count() != entrants.Length
                             || entrants.Any(entrant => !RatingLadder.EntrantOrder.Contains(entrant)))
-                            throw new ArgumentException($"--entrants requires at least two distinct of {string.Join(',', RatingLadder.EntrantOrder)}.");
+                            throw new ArgumentException($"--entrants requires at least one distinct of {string.Join(',', RatingLadder.EntrantOrder)}.");
                         break;
                     case "--seeds-per-pairing" when index + 1 < args.Length:
                         seedsPerPairing = ReadInt(args[++index], "--seeds-per-pairing", 1, 1000);
@@ -94,6 +95,8 @@ public static partial class CliCommands
 
             if (deals is null && (batchDeals is not null || stopWhenClear))
                 throw new ArgumentException("--batch-deals and --stop-when-clear need --deals.");
+            if (stopWhenClear && entrants.Length < 2)
+                throw new ArgumentException("--stop-when-clear needs at least two entrants; a single entrant has no seat differences to clear.");
             if (deals is not null && seen.Contains("--seeds-per-pairing"))
                 throw new ArgumentException("--deals and --seeds-per-pairing are alternatives.");
             if (content != "developer" && CardDataResource.EmbeddedMode != CardDataResource.OfficialMode)
