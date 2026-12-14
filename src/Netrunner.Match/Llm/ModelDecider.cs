@@ -69,7 +69,11 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
     public IReadOnlyList<LlmTool> Tools { get; } = (settings ?? new()).MaxToolCalls == 0 ? []
         : [.. new[] { (settings ?? new()).CardText ? CardTextTool : null, rules is null ? null : RulesTool }.OfType<LlmTool>()];
 
-    public async Task<StrategicVerdict> DecideAsync(PlayerSide side, string request, int options, CancellationToken cancellationToken)
+    public Task<StrategicVerdict> DecideAsync(PlayerSide side, string request, int options, CancellationToken cancellationToken) =>
+        DecideAsync(side, request, options, fullRequestOnOverflow: null, cancellationToken);
+
+    public async Task<StrategicVerdict> DecideAsync(PlayerSide side, string request, int options, Func<string>? fullRequestOnOverflow,
+        CancellationToken cancellationToken)
     {
         LlmChatMessage userMessage = LlmChatMessage.User(
             request + LlmRulesPrimer.RulesFor(request, rules) + "Answer with {\"option\": <number>, \"reason\": \"one sentence\"}.");
@@ -101,6 +105,12 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
                     if (attempt == 0 && _settings.StatefulSession && _history is { Count: > 1 } && IsContextLengthError(error))
                     {
                         CompactForContextOverflow();
+                        if (fullRequestOnOverflow is not null)
+                        {
+                            string rebuilt = fullRequestOnOverflow();
+                            userMessage = LlmChatMessage.User(
+                                rebuilt + LlmRulesPrimer.RulesFor(rebuilt, rules) + "Answer with {\"option\": <number>, \"reason\": \"one sentence\"}.");
+                        }
                         messages = [.. _history, userMessage];
                         continue;
                     }

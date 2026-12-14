@@ -173,6 +173,25 @@ public sealed class LlmOpponentAgentTests
         Assert.True(decider.HistoryGeneration >= 1);
     }
 
+    [Fact]
+    public async Task OverflowRetryRebuildsFullVisibleGlossaryBeforeRetrying()
+    {
+        if (CardDataResource.EmbeddedMode != CardDataResource.OfficialMode) return;
+        // Force overflow on the 4th stateful turn (system + 3 pairs + user = 8 messages > 6).
+        var model = new TightContextModel(maxMessages: 6);
+        var game = new LadderGame("llm-vs-standard-overflow-glossary", "gateway-quick-and-dirty~gateway-party-hard", 7UL, "llm", "standard");
+        LadderGameResult result = await RatingLadder.PlayAsync(game, RatingLadder.DefaultActionCap, _ => { },
+            (entrant, side, definition) => entrant == "llm"
+                ? LlmOpponentAgent.Create(side, definition, model, LlmPlayerOpponent.Sampling, settings: LlmPlayerOpponent.Settings, shortlist: LlmPlayerOpponent.Shortlist)
+                : RatingLadder.CreateAgent(entrant, side, definition));
+
+        Assert.Null(result.Error);
+        Assert.True(model.Overflows >= 1);
+        Assert.NotEmpty(model.RetryPrompts);
+        // The overflow retry itself must re-include the full visible card glossary ("Cards in view:").
+        Assert.All(model.RetryPrompts, prompt => Assert.Contains("Cards in view:", prompt, StringComparison.Ordinal));
+    }
+
     /// <summary>Always picks the last option offered, and keeps how many there were.</summary>
     private sealed class LastOptionDecider : IStrategicDecider
     {
@@ -205,14 +224,23 @@ public sealed class LlmOpponentAgentTests
     /// <summary>Throws a context-length HTTP error whenever a request exceeds <paramref name="maxMessages"/>.</summary>
     private sealed class TightContextModel(int maxMessages) : ILlmChatClient
     {
+        private bool _justOverflowed;
+
         public int Overflows { get; private set; }
+        public List<string> RetryPrompts { get; } = [];
 
         public Task<LlmChatResponse> CompleteAsync(LlmChatRequest request, CancellationToken cancellationToken = default)
         {
             if (request.Messages.Count > maxMessages)
             {
                 Overflows++;
+                _justOverflowed = true;
                 throw new HttpRequestException("The model server answered 400: request exceeds the available context size");
+            }
+            if (_justOverflowed)
+            {
+                RetryPrompts.Add(request.Messages[^1].Content!);
+                _justOverflowed = false;
             }
             return Task.FromResult(new LlmChatResponse(new LlmChatMessage("assistant", "{\"option\": 1, \"reason\": \"ok\"}"), "stop", new LlmUsage(10, 5)));
         }
