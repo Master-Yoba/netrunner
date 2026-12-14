@@ -29,7 +29,7 @@ public static partial class CliCommands
         // The defaults are the client's opponent (LlmPlayerOpponent, docs/LLM_OPPONENT.md); each flag turns one off.
         int games = 2, firstGame = 0, parallel = 1;
         int? thinkingBudget = LlmPlayerOpponent.Sampling.ThinkingBudget, shortlist = LlmPlayerOpponent.Shortlist, maxToolCalls = null;
-        bool structured = LlmPlayerOpponent.Settings.StructuredAnswer, defer = LlmPlayerOpponent.Settings.Defer, stateful = LlmPlayerOpponent.Settings.StatefulSession;
+        bool structured = LlmPlayerOpponent.Settings.StructuredAnswer, defer = LlmPlayerOpponent.Settings.Defer, stateful = LlmPlayerOpponent.Settings.StatefulSession, askRunRezzes = LlmPlayerOpponent.AskRunRezzes;
         TimeSpan? deadline = LlmPlayerOpponent.Settings.Deadline;
         ulong seed = 1;
         double? temperature = LlmPlayerOpponent.Sampling.Temperature, topP = LlmPlayerOpponent.Sampling.TopP;
@@ -71,6 +71,8 @@ public static partial class CliCommands
                     case "--no-defer": defer = false; break;
                     case "--stateful": stateful = true; break;
                     case "--stateless": stateful = false; break;
+                    case "--run-rezzes": askRunRezzes = true; break;
+                    case "--no-run-rezzes": askRunRezzes = false; break;
                     case "--shortlist":
                         shortlist = int.Parse(Next(), NumberStyles.None, CultureInfo.InvariantCulture) is var size and > 0 ? size : null;
                         break;
@@ -126,11 +128,11 @@ public static partial class CliCommands
             DateTime started = DateTime.UtcNow;
             LadderGameResult result = await RatingLadder.PlayAsync(game, RatingLadder.DefaultActionCap, saved => LadderGameArchive.Write(destination, saved),
                 (entrant, side, definition) => entrant == "llm"
-                    ? agent = WithProgress(LlmOpponentAgent.Create(side, definition, client, sampling, rules, settings, shortlist), game.Id, progress)
+                    ? agent = WithProgress(LlmOpponentAgent.Create(side, definition, client, sampling, rules, settings, shortlist, askRunRezzes), game.Id, progress)
                     : RatingLadder.CreateAgent(entrant, side, definition), cancellationToken: cancellationToken).ConfigureAwait(false);
             List<LlmOpponentDecision> decisions = agent?.Decisions ?? [];
             File.WriteAllText(Path.Combine(destination, game.Id.Replace('~', '_') + ".llm.json"),
-                EngineJson.Serialize(new { schemaVersion = 1, game = game.Id, model = options.Model, sampling, settings, shortlist, decisions }));
+                EngineJson.Serialize(new { schemaVersion = 1, game = game.Id, model = options.Model, sampling, settings, shortlist, askRunRezzes, decisions }));
             string winner = result.Error is not null ? "error" : result.Capped ? "capped" : result.CorpScore == 1 ? "Corp" : "Runner";
             played[slot] = (result, llmCorp, decisions, FormattableString.Invariant(
                 $"ai-llm-play {game.Id}: LLM {(llmCorp ? "Corp" : "Runner")}, winner {winner}, {result.Actions} actions, {decisions.Count} asked, {decisions.Count(decision => decision.Outcome == "model" && decision.Chosen != decision.Advised)} overrode the heuristic, {decisions.Count(decision => decision.Outcome == "invalid")} invalid, {decisions.Count(decision => decision.Outcome == "failed")} failed, {(DateTime.UtcNow - started).TotalSeconds:0}s{(result.Error is null ? "" : $": {result.Error}")}"));

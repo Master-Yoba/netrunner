@@ -19,6 +19,7 @@ public static partial class LlmBoardText
         var text = new StringBuilder();
         PlayerSide me = view.Viewer;
         text.AppendLine(CultureInfo.InvariantCulture, $"You are the {me}. Turn {view.Turn.TurnNumber?.ToString(CultureInfo.InvariantCulture) ?? "?"}, {view.Turn.ActiveSide?.ToString() ?? "?"} to act.");
+        if (view.Run is { } run) text.AppendLine(ActiveRunLine(view, run));
         text.AppendLine(CultureInfo.InvariantCulture,
             $"Identities: Corp {Identity(view.CorpIdentity, view.Corp.IdentitySide ?? view.SecretIdentitySide)}; Runner {Identity(view.RunnerIdentity, null)}.");
         text.AppendLine(CultureInfo.InvariantCulture,
@@ -135,6 +136,26 @@ public static partial class LlmBoardText
         int remote = 0;
         foreach (ServerViewModel server in view.Servers)
             yield return (server, server.Kind == ServerKind.Remote ? $"Remote {++remote}" : Name(server.Kind));
+    }
+
+    /// <summary>
+    /// One-line summary of an active run for run-timing decisions (such as Corp rez windows).
+    /// </summary>
+    private static string ActiveRunLine(MatchViewModel view, RunFocusViewModel run)
+    {
+        string serverName = Named(view).FirstOrDefault(entry => entry.Server.Id == run.AttackedServerId).Name ?? run.AttackedServerId;
+        var parts = new List<string> { $"Active run on {serverName} ({run.Phase}, {run.Step})" };
+        if (run.CurrentIce is { } ice)
+        {
+            string iceDesc = ice.IsKnown
+                ? $"{ice.Title} ({(ice.Rezzed ? "rezzed" : "unrezzed")}{(ice.Cost is { } cost ? $", rez cost {cost}" : "")})"
+                : "unrezzed ICE";
+            parts.Add($"current ICE: {iceDesc}");
+        }
+        if (run.InitiatingSource is { IsKnown: true } source) parts.Add($"via {source.Title}");
+        int extraCredits = run.RunCredits + run.BadPublicityCredits;
+        if (extraCredits > 0) parts.Add($"Runner has +{extraCredits} run credits");
+        return string.Join("; ", parts) + ".";
     }
 
     /// <summary>
