@@ -154,6 +154,25 @@ public sealed class LlmOpponentAgentTests
         Assert.Contains(model.Prompts.Skip(1), prompt => !prompt.Contains("Cards in view:", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task StatefulSessionRecoversFromContextOverflowAndAdaptsCap()
+    {
+        // Simulates a tight-context server that rejects requests with more than 12 messages (system + 5 pairs + user).
+        var model = new TightContextModel(maxMessages: 12);
+        var decider = new ModelDecider(model, new LlmSampling(),
+            settings: new ModelDeciderSettings(MaxToolCalls: 0, CardText: false, StructuredAnswer: true, StatefulSession: true));
+
+        for (int turn = 1; turn <= 12; turn++)
+        {
+            StrategicVerdict verdict = await decider.DecideAsync(Netrunner.Core.PlayerSide.Corp, $"Turn {turn}", 2, CancellationToken.None);
+            Assert.Equal(1, verdict.Option);
+            Assert.Null(verdict.Failure);
+        }
+        // Only the first overflow hit the server error; after adapting the cap, subsequent turns compacted proactively.
+        Assert.Equal(1, model.Overflows);
+        Assert.True(decider.HistoryGeneration >= 1);
+    }
+
     /// <summary>Always picks the last option offered, and keeps how many there were.</summary>
     private sealed class LastOptionDecider : IStrategicDecider
     {
@@ -180,6 +199,22 @@ public sealed class LlmOpponentAgentTests
                 ? new LlmChatMessage("assistant", null, [new LlmToolCall($"call-{_calls}", "look", arguments[_calls++])])
                 : new LlmChatMessage("assistant", "{\"option\": 1, \"reason\": \"done looking\"}");
             return Task.FromResult(new LlmChatResponse(message, "stop", new LlmUsage(10, 5)));
+        }
+    }
+
+    /// <summary>Throws a context-length HTTP error whenever a request exceeds <paramref name="maxMessages"/>.</summary>
+    private sealed class TightContextModel(int maxMessages) : ILlmChatClient
+    {
+        public int Overflows { get; private set; }
+
+        public Task<LlmChatResponse> CompleteAsync(LlmChatRequest request, CancellationToken cancellationToken = default)
+        {
+            if (request.Messages.Count > maxMessages)
+            {
+                Overflows++;
+                throw new HttpRequestException("The model server answered 400: request exceeds the available context size");
+            }
+            return Task.FromResult(new LlmChatResponse(new LlmChatMessage("assistant", "{\"option\": 1, \"reason\": \"ok\"}"), "stop", new LlmUsage(10, 5)));
         }
     }
 

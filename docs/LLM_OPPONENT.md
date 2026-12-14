@@ -57,8 +57,9 @@ The defaults are the settings below. Each one can be turned off for an experimen
   conversation so the server reuses its KV cache across turns; each turn sends only cards not yet seen in the game
   ("New cards in view:") and omits the stateless "Your recent choices" recap. Failed or invalid attempts are rolled
   back without polluting history. Games past 80 decisions compact to the latest 60 pairs and re-send the visible card
-  glossary on the next turn. Use `--stateless` on servers with tight context windows (a long stateful game uses up to
-  ~30k tokens).
+  glossary on the next turn. If a smaller-context server returns a context-length error, `ModelDecider` halves the
+  retained history, adapts its proactive compaction cap downward, and retries once; `--stateless` remains available
+  for CLI experiments.
 - **A 30 s deadline.** A decision past it fails and the heuristic's choice stands. No decision of the Gateway sweeps
   came near it.
 
@@ -204,6 +205,10 @@ Skipping high-margin heuristic choices saved only 18% wall time while dropping w
   tightening deferral eliminated all six initial Startup 2026 negative flips (`10/24 → 15/24`, overrides `23.7% →
   16.4%`) and confirmed on 24 held-out deals (`16/24` vs `14/24`, `+5 -3`), finishing **`31/48` (64.6%)** vs the
   frozen Startup heuristic's `28/48` with zero invalid answers or failures across all 3,014 decisions.
+- **Reasoning effort & shortlist A/B (Startup 2026 1–24):** Raising reasoning to `--reasoning high --thinking-budget
+  1200` scored `14/24` (`+2 -2`, `1.6 s` median, `2,400 s` total — 2.3× slower than default `15/24` at `0.8 s` /
+  `1,052 s`), and widening `--shortlist 5` increased overrides (`16.4% → 21.8%`) and dropped to `13/24` (`+2 -3`).
+  The `low` / `400`-token / `shortlist 3` defaults remain optimal on Qwen4 as well.
 
 ## Next
 
