@@ -22,6 +22,9 @@ public static class LlmPlayerOpponent
     /// <summary>The model chooses among the bot's best three options.</summary>
     public const int Shortlist = 3;
 
+    /// <summary>Also ask the model on gated Corp run-timing rez windows (approached ICE, attacked server, pre-breach, or heuristic non-pass).</summary>
+    public const bool AskRunRezzes = true;
+
     /// <summary>How long one request to the server may take; past the deadline the bot's choice stands anyway.</summary>
     public static TimeSpan RequestTimeout { get; } = TimeSpan.FromSeconds(45);
 
@@ -31,5 +34,5 @@ public static class LlmPlayerOpponent
 
     /// <summary>The opponent around a bot restored from a save, which keeps only the bot.</summary>
     public static LlmOpponentAgent Restore(OfflineAgent bot, FullMatchDefinition definition, ILlmChatClient client, RulesIndex? rules = null) =>
-        LlmOpponentAgent.Wrap(bot, definition, new ModelDecider(client, Sampling, rules, Settings), Shortlist);
+        LlmOpponentAgent.Wrap(bot, definition, new ModelDecider(client, Sampling, rules, Settings), Shortlist, AskRunRezzes);
 }
