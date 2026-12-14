@@ -246,10 +246,11 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
         stolen, or when R&D is empty when the Corp must draw.
         Each message shows the board as you see it, the cards in view, and your legal options for the next click.
         {{(defer ? Deferring : Advising)}} Think about the whole turn, not only this click.
-        {{lookups}}- Corp: protect HQ and R&D early; put agendas only where the Runner can't break in this turn; keep credits
-          to rez the ICE that matters; score when you can; a remote is for an agenda or an asset.
-        - Runner: build economy and breakers; run where agendas are likely and you can get in; don't run into ICE
-          you can't break with the credits you have; trash assets that pay the Corp when it's worth it.
+        {{lookups}}- Corp: protect HQ and R&D early; never install an agenda in an undefended remote unless you can protect
+          or score it before the Runner steals it; keep credits to rez the ICE that matters; score when you can.
+        - Runner: build economy and breakers; run where agendas are likely and you can get in; treat unrezzed ICE as
+          rezzable when the Corp has credits; don't run into ICE you can't break with the credits you have; trash
+          economy assets that pay the Corp when you can afford to.
         Answer with one JSON object and nothing else: {"option": <number>, "reason": "one sentence"}.
 
         {{LlmRulesPrimer.Text}}
@@ -259,8 +260,9 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
         + "Take its choice when it is right, and another option when you see a better plan.";
 
     private const string Deferring = "A heuristic bot scored the options and its choice is your default: it plays soundly "
-        + "over a whole game. Choose another option only for a gain you can name that it misses, such as an agenda you can "
-        + "steal or score this turn, a loss you avoid, or a card or rule its reason gets wrong; otherwise answer with its option.";
+        + "over a whole game. Choose another option only for a concrete tactical gain you can name that it misses—"
+        + "such as an agenda you can steal or score this turn, a loss you avoid, or a card or rule its reason gets "
+        + "wrong—not for general economy, draw, or speculative installs; otherwise answer with its option.";
 
     private static JsonObject ToolSchema(string name, string description) => new()
     {

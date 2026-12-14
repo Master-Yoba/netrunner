@@ -75,6 +75,9 @@ reads apart from the others, and the facts it would otherwise guess from card te
   ("unrezzed ICE hosting [Botulus (1 virus counter)]"); Trojan installs name the host, and an ability its name ("Use
   Red Team: run R&D"); copies of a rig card are told apart by their counters.
 - **The players:** identities (with Méliès U's side), bad publicity, core damage, memory, and a hand size other than 5.
+- **Server protection cues:** servers with no ICE read `(undefended)`, and servers with unrezzed ICE read `(unrezzed
+  ICE may be rezzed)` while the Corp has credits; the rules primer explicitly states the Corp's rez window on
+  approach and the free-steal risk of an undefended remote agenda.
 - **Costs by kind:** "rez cost" for ICE, assets and upgrades, "play cost" and "install cost" for the rest (the model
   had read Ansel 1.0's rez cost as its install cost).
 
@@ -181,9 +184,26 @@ Skipping high-margin heuristic choices saved only 18% wall time while dropping w
 - **Gateway:** Qwen4 stateful matches Qwen3.8-27B's combined win rate (`39/64` vs `40/64`) while cutting median
   latency ~14× (`0.9 s` vs `12.6 s`, ~51 s per entire game vs ~10 minutes) with zero invalid answers or failures across
   3,184 decisions.
-- **Startup 2026:** Every game ran at `0.9 s` median (~52 s/game) with zero invalid answers and reasons engaging the
-  Elevation/Vantage Point cards (Bumi 1.0, Brân, Caveat Emptor, Scatter Field, Flyswatter, Botulus), though the frozen
-  Startup heuristic bots (Corp v35 / Runner v37) still edge the LLM on Runner (`5/12` vs `8/12`; Corp `5/12` vs `6/12`).
+- **Startup 2026 (initial stateful):** Every game ran at `0.9 s` median (~52 s/game) with zero invalid answers and
+  reasons engaging the Elevation/Vantage Point cards (Bumi 1.0, Brân, Caveat Emptor, Scatter Field, Flyswatter,
+  Botulus), though the frozen Startup heuristic bots still edged it (`10/24` vs `14/24`, `+2 -6`). Inspecting the six
+  negative flips traced them to format-agnostic errors: `LlmRulesPrimer.Text` had read "Unrezzed ice is passed."
+  without noting the Corp's rez window, the Corp dumped naked agendas into empty remotes, and stateful mode overrode
+  too aggressively (~24–27% vs Qwen3.8's ~15%).
+
+**Board protection cues + primer/deferral fix (48 Startup 2026 deals and 16 Gateway deals):**
+
+| Pool & split | Qwen4 stateful v2 (Corp, Runner) | Baseline (Corp, Runner) | Flips | Seconds a decision (median, max) | Invalid / failed |
+|---|---|---|---|---:|---:|
+| Startup 2026 1–24 | 15/24 (6, 9) | 14/24 (6, 8) | +1 -0 | 0.9, 5.9 | 0 / 0 (1,100 dec.) |
+| Startup 2026 25–48 (held-out) | 16/24 (8, 8) | 14/24 (9, 5) | +5 -3 | 0.8, 5.0 | 0 / 0 (1,072 dec.) |
+| **Startup 2026 1–48 combined** | **31/48 (14, 17)** | **28/48 (15, 13)** | **+6 -3** | **0.9, 5.9** | **0 / 0 (2,172 dec.)** |
+| Gateway 1–16 (harm check) | 12/16 (6, 6) | 7/16 (5, 2) | +6 -1 | 0.9, 6.4 | 0 / 0 (842 dec.) |
+
+- Fixing the primer's unrezzed-ICE wording, annotating `(undefended)` / `(unrezzed ICE may be rezzed)` on servers, and
+  tightening deferral eliminated all six initial Startup 2026 negative flips (`10/24 → 15/24`, overrides `23.7% →
+  16.4%`) and confirmed on 24 held-out deals (`16/24` vs `14/24`, `+5 -3`), finishing **`31/48` (64.6%)** vs the
+  frozen Startup heuristic's `28/48` with zero invalid answers or failures across all 3,014 decisions.
 
 ## Next
 
