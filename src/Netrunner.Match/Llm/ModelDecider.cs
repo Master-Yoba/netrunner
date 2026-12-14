@@ -55,8 +55,9 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
 
     private readonly ModelDeciderSettings _settings = settings ?? new();
     private List<LlmChatMessage>? _history;
-    private const int MaxHistoryMessages = 161; // 1 system + 80 decision pairs
-    private const int CompactedHistoryPairs = 60;
+    private const int DefaultMaxHistoryMessages = 161; // 1 system + 80 decision pairs
+    private const int DefaultCompactedHistoryPairs = 60;
+    private int _maxHistoryMessages = DefaultMaxHistoryMessages;
 
     /// <summary>Whether this decider keeps multi-turn conversation history across decisions in a game.</summary>
     public bool StatefulSession => _settings.StatefulSession;
@@ -68,7 +69,11 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
     public IReadOnlyList<LlmTool> Tools { get; } = (settings ?? new()).MaxToolCalls == 0 ? []
         : [.. new[] { (settings ?? new()).CardText ? CardTextTool : null, rules is null ? null : RulesTool }.OfType<LlmTool>()];
 
-    public async Task<StrategicVerdict> DecideAsync(PlayerSide side, string request, int options, CancellationToken cancellationToken)
+    public Task<StrategicVerdict> DecideAsync(PlayerSide side, string request, int options, CancellationToken cancellationToken) =>
+        DecideAsync(side, request, options, fullRequestOnOverflow: null, cancellationToken);
+
+    public async Task<StrategicVerdict> DecideAsync(PlayerSide side, string request, int options, Func<string>? fullRequestOnOverflow,
+        CancellationToken cancellationToken)
     {
         LlmChatMessage userMessage = LlmChatMessage.User(
             request + LlmRulesPrimer.RulesFor(request, rules) + "Answer with {\"option\": <number>, \"reason\": \"one sentence\"}.");
@@ -95,7 +100,22 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
             {
                 (string? answer, int used, string? error) = await ConverseAsync(messages, options, deadline.Token).ConfigureAwait(false);
                 toolCalls += used;
-                if (error is not null) return new StrategicVerdict(null, null, error, toolCalls);
+                if (error is not null)
+                {
+                    if (attempt == 0 && _settings.StatefulSession && _history is { Count: > 1 } && IsContextLengthError(error))
+                    {
+                        CompactForContextOverflow();
+                        if (fullRequestOnOverflow is not null)
+                        {
+                            string rebuilt = fullRequestOnOverflow();
+                            userMessage = LlmChatMessage.User(
+                                rebuilt + LlmRulesPrimer.RulesFor(rebuilt, rules) + "Answer with {\"option\": <number>, \"reason\": \"one sentence\"}.");
+                        }
+                        messages = [.. _history, userMessage];
+                        continue;
+                    }
+                    return new StrategicVerdict(null, null, error, toolCalls);
+                }
                 (int? choice, string? reason) = Parse(answer, options);
                 if (choice is not null)
                 {
@@ -103,14 +123,10 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
                     {
                         _history.Add(userMessage);
                         _history.Add(new LlmChatMessage("assistant", answer));
-                        if (_history.Count > MaxHistoryMessages)
+                        if (_history.Count > _maxHistoryMessages)
                         {
-                            int remove = _history.Count - (1 + CompactedHistoryPairs * 2);
-                            if (remove > 0)
-                            {
-                                _history.RemoveRange(1, remove);
-                                HistoryGeneration++;
-                            }
+                            int targetPairs = Math.Min(DefaultCompactedHistoryPairs, Math.Max(0, (_maxHistoryMessages - 1) / 2 - 2));
+                            TrimHistoryToPairs(targetPairs);
                         }
                     }
                     return new StrategicVerdict(choice, reason, null, toolCalls);
@@ -124,6 +140,32 @@ public sealed class ModelDecider(ILlmChatClient client, LlmSampling sampling, Ru
         }
         return new StrategicVerdict(null, null, null, toolCalls);
     }
+
+    private void CompactForContextOverflow()
+    {
+        if (_history is not { Count: > 1 }) return;
+        int pairs = (_history.Count - 1) / 2;
+        int keepPairs = pairs <= 2 ? 0 : pairs / 2;
+        _maxHistoryMessages = Math.Min(_maxHistoryMessages, Math.Max(1, _history.Count - 4));
+        TrimHistoryToPairs(keepPairs);
+    }
+
+    private void TrimHistoryToPairs(int keepPairs)
+    {
+        if (_history is null) return;
+        int remove = _history.Count - (1 + keepPairs * 2);
+        if (remove <= 0) return;
+        _history.RemoveRange(1, remove);
+        HistoryGeneration++;
+    }
+
+    private static bool IsContextLengthError(string error) =>
+        error.Contains("context", StringComparison.OrdinalIgnoreCase)
+        || error.Contains("n_ctx", StringComparison.OrdinalIgnoreCase)
+        || error.Contains("too many tokens", StringComparison.OrdinalIgnoreCase)
+        || error.Contains("token limit", StringComparison.OrdinalIgnoreCase)
+        || error.Contains("prompt is too long", StringComparison.OrdinalIgnoreCase)
+        || error.Contains("answered 413:", StringComparison.OrdinalIgnoreCase);
 
     private async Task<(string? Answer, int ToolCalls, string? Failure)> ConverseAsync(List<LlmChatMessage> messages, int options,
         CancellationToken cancellationToken)
