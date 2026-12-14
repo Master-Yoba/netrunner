@@ -116,7 +116,17 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
         string request = Request(view, options, describe, scores, advised, stateful, turnSeen);
 
         var watch = Stopwatch.StartNew();
-        StrategicVerdict verdict = await _decider.DecideAsync(ControlledSide, request, options.Count, cancellationToken).ConfigureAwait(false);
+        StrategicVerdict verdict = statefulDecider is not null
+            ? await statefulDecider.DecideAsync(ControlledSide, request, options.Count, () =>
+            {
+                // Overflow compaction dropped older turns: rebuild this turn's prompt with the full visible glossary
+                // before retrying so cards introduced in trimmed turns keep their rules text.
+                turnSeen = new HashSet<string>(StringComparer.Ordinal);
+                _seenCards.Clear();
+                _seenGeneration = statefulDecider.HistoryGeneration;
+                return Request(view, options, describe, scores, advised, stateful: true, turnSeen);
+            }, cancellationToken).ConfigureAwait(false)
+            : await _decider.DecideAsync(ControlledSide, request, options.Count, cancellationToken).ConfigureAwait(false);
         watch.Stop();
         (int? choice, string? reason, string? failure, int toolCalls) = (verdict.Option is >= 1 && verdict.Option <= options.Count ? verdict.Option : null,
             verdict.Reason, verdict.Failure, verdict.ToolCalls);
