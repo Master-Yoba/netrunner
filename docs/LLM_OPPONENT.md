@@ -33,8 +33,8 @@ against the standard bot, with the endpoint from `NETRUNNER_LLM_BASE_URL`, `NETR
 as the ladder saves it, with the model's decisions and reasons beside it in `<game>.llm.json`.
 
 The defaults are the settings below. Each one can be turned off for an experiment: `--tools rules|all` (with
-`--max-tool-calls N`), `--thinking-budget 0`, `--free-answer`, `--no-defer`, `--stateless`, `--shortlist 0` and
-`--deadline-seconds 0`.
+`--max-tool-calls N`), `--thinking-budget 0`, `--free-answer`, `--no-defer`, `--stateless`, `--no-run-rezzes`,
+`--shortlist 0` and `--deadline-seconds 0`.
 
 ## The settings
 
@@ -53,6 +53,12 @@ The defaults are the settings below. Each one can be turned off for an experimen
   reason gets wrong.
 - **A shortlist of 3** (`LlmOpponentAgent.Shortlist`): the model chooses among the heuristic's best three options
   (by its priority, then score) and isn't asked when only one is legal.
+- **Gated Corp run-timing rez windows** (`LlmOpponentAgent.AskRunRezzes`): during a run, the Corp also asks the model
+  (with a 1-line active-run banner naming the attacked server, phase, approached ICE, and extra run credits) when a rez
+  action is legal and either (1) the heuristic recommends a non-Pass action, (2) a legal rez targets the attacked server
+  (its ICE or root), or (3) the run is in its single pre-breach window (covering cross-server reactive cards such as
+  Magistrate Revontulet, Spin Doctor, Perfect Recall, Phật Gioan Baotixita, and The Red Room). Use `--no-run-rezzes`
+  to restrict to turn actions only.
 - **Stateful multi-turn history and delta glossary** (`ModelDeciderSettings.StatefulSession`). One game stays in one
   conversation so the server reuses its KV cache across turns; each turn sends only cards not yet seen in the game
   ("New cards in view:") and omits the stateless "Your recent choices" recap. Failed or invalid attempts are rolled
@@ -209,6 +215,13 @@ Skipping high-margin heuristic choices saved only 18% wall time while dropping w
   1200` scored `14/24` (`+2 -2`, `1.6 s` median, `2,400 s` total — 2.3× slower than default `15/24` at `0.8 s` /
   `1,052 s`), and widening `--shortlist 5` increased overrides (`16.4% → 21.8%`) and dropped to `13/24` (`+2 -3`).
   The `low` / `400`-token / `shortlist 3` defaults remain optimal on Qwen4 as well.
+- **Corp run-timing rez windows (Startup 2026, 16 Corp deals, `--side corp --seed 1`):** Against Corp v35 (`10/16`)
+  and TurnAction-only LLM (`10/16`, `+2 -2`, `0.8 s` median), enabling Corp run-rez windows scored `11/16` (`+2 -1`,
+  `0.7 s` median, 29.9 rez windows/game) ungated and `9/16` (`0.8 s` median, 20.9 rez windows/game) with the 3-part
+  gate (`20/32` combined = parity with Corp v35, `0` invalid / `0` failed across 2,342 decisions), while producing
+  notably more human-feeling Corp play (vetoing wasted Red Room / empty-HQ Anoetic Void / unnecessary LEO trashing,
+  saving credits for run-ending upgrades, and timing Manegarm / Magistrate / Spin Doctor rezzes). Promoted to default
+  in `LlmPlayerOpponent.AskRunRezzes` with `--no-run-rezzes` to disable.
 
 ## Next
 

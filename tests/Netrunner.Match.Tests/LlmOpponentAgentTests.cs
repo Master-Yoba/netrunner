@@ -192,6 +192,26 @@ public sealed class LlmOpponentAgentTests
         Assert.All(model.RetryPrompts, prompt => Assert.Contains("Cards in view:", prompt, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task CorpRunRezOptionAsksModelDuringRunTimingWindows()
+    {
+        if (CardDataResource.EmbeddedMode != CardDataResource.OfficialMode) return;
+        var model = new StatefulTestModel();
+        LlmOpponentAgent? corp = null;
+        var game = new LadderGame("llm-vs-standard-run-rez-test", "gateway-quick-and-dirty~gateway-party-hard", 7UL, "llm", "standard");
+        LadderGameResult result = await RatingLadder.PlayAsync(game, RatingLadder.DefaultActionCap, _ => { },
+            (entrant, side, definition) => entrant == "llm"
+                ? corp = LlmOpponentAgent.Create(side, definition, model, LlmPlayerOpponent.Sampling, settings: LlmPlayerOpponent.Settings,
+                    shortlist: LlmPlayerOpponent.Shortlist, askRunRezzes: true)
+                : RatingLadder.CreateAgent(entrant, side, definition));
+
+        Assert.Null(result.Error);
+        Assert.False(result.Capped);
+        Assert.NotNull(corp);
+        Assert.Contains(model.Prompts, prompt => prompt.Contains("Active run on ", StringComparison.Ordinal)
+            && prompt.Contains("Corp rez window during a run", StringComparison.Ordinal));
+    }
+
     /// <summary>Always picks the last option offered, and keeps how many there were.</summary>
     private sealed class LastOptionDecider : IStrategicDecider
     {

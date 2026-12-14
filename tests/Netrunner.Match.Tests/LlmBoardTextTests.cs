@@ -117,6 +117,25 @@ public sealed class LlmBoardTextTests
         Assert.DoesNotContain("(unrezzed ICE may be rezzed)", withoutCredits, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ActiveRunBannerNamesServerPhaseIceAndExtraCredits()
+    {
+        CardViewModel karuna = Card("card:6", "Karuna", "ICE") with { Cost = 4, Rezzed = false };
+        CardViewModel jailbreak = Card("card:9", "Jailbreak", "Event");
+        ServerViewModel rnd = Server("rd", ServerKind.RAndD, [karuna], []);
+        var run = new RunFocusViewModel("run:1", "rd", PlayerSide.Runner, RunCrPhase.Approach, RunTimingStep.ApproachPaidWindow,
+            0, karuna, false, false, null, null, null, new([], 0, null, [], [], default), 2, jailbreak)
+        {
+            BadPublicityCredits = 1,
+        };
+        MatchViewModel view = View(PlayerSide.Corp, [rnd], rig: [], corpScore: []) with { Run = run };
+
+        string board = LlmBoardText.Board(view);
+
+        Assert.Contains("Active run on R&D (Approach, ApproachPaidWindow); current ICE: Karuna (unrezzed, rez cost 4); via Jailbreak; Runner has +3 run credits.",
+            board, StringComparison.Ordinal);
+    }
+
     private static CardViewModel Card(string id, string title, string type) =>
         new(id, "00000", title, type, true, false, 0, null, null, null, null, [], "");
 
