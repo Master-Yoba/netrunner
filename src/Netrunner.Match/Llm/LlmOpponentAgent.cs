@@ -119,7 +119,7 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
         IReadOnlyList<LegalAction> legal = observation.LegalActions;
         Dictionary<ActionId, AgentUtility> scores = _heuristic.LastEvaluation?.Candidates.ToDictionary(candidate => candidate.ActionId, candidate => candidate.Utility)
             ?? [];
-        IReadOnlyList<LegalAction> options = Shortlist is { } size && scores.Count == legal.Count ? Shortlisted(legal, scores, advice, size) : legal;
+        IReadOnlyList<LegalAction> options = Shortlist is { } size && scores.Count == legal.Count ? Shortlisted(legal, scores, advice, size, keepPass: isRunRez) : legal;
         if (options.Count < 2) return advice;
         int advised = options.ToList().FindIndex(action => action.Id == advice) + 1;
         ModelDecider? statefulDecider = _decider is ModelDecider { StatefulSession: true } modelDecider ? modelDecider : null;
@@ -179,11 +179,12 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
         _advice = null;
     }
 
-    /// <summary>The heuristic's best <paramref name="size"/> options and its own choice, in the engine's order.</summary>
-    private static List<LegalAction> Shortlisted(IReadOnlyList<LegalAction> legal, Dictionary<ActionId, AgentUtility> scores, ActionId advice, int size)
+    /// <summary>The heuristic's best <paramref name="size"/> options, its own choice, and (for run-rez windows) PassPriority, in the engine's order.</summary>
+    private static List<LegalAction> Shortlisted(IReadOnlyList<LegalAction> legal, Dictionary<ActionId, AgentUtility> scores, ActionId advice, int size, bool keepPass)
     {
         HashSet<ActionId> best = [.. legal.OrderByDescending(action => scores[action.Id].Priority).ThenByDescending(action => scores[action.Id].Score)
             .Take(size).Select(action => action.Id), advice];
+        if (keepPass && legal.FirstOrDefault(action => action.Kind == ActionKind.PassPriority) is { } pass) best.Add(pass.Id);
         return [.. legal.Where(action => best.Contains(action.Id))];
     }
 

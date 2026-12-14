@@ -208,8 +208,13 @@ public sealed class LlmOpponentAgentTests
         Assert.Null(result.Error);
         Assert.False(result.Capped);
         Assert.NotNull(corp);
-        Assert.Contains(model.Prompts, prompt => prompt.Contains("Active run on ", StringComparison.Ordinal)
-            && prompt.Contains("Corp rez window during a run", StringComparison.Ordinal));
+        string[] runRezPrompts = [.. model.Prompts.Where(prompt => prompt.Contains("Corp rez window during a run", StringComparison.Ordinal))];
+        Assert.NotEmpty(runRezPrompts);
+        Assert.All(runRezPrompts, prompt =>
+        {
+            Assert.Contains("Active run on ", prompt, StringComparison.Ordinal);
+            Assert.Contains("Pass", prompt, StringComparison.OrdinalIgnoreCase);
+        });
     }
 
     /// <summary>Always picks the last option offered, and keeps how many there were.</summary>
