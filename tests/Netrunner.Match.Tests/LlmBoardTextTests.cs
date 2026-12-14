@@ -98,6 +98,25 @@ public sealed class LlmBoardTextTests
         Assert.Contains("- Carmen (Program, install cost 5)", glossary, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ServersShowProtectionAndUnrezzedIceCues()
+    {
+        CardViewModel rezzed = Card("card:5", "Palisade", "ICE") with { Rezzed = true };
+        CardViewModel unrezzed = Card("card:6", "Karuna", "ICE") with { Rezzed = false };
+        ServerViewModel hq = Server("hq", ServerKind.Headquarters, [rezzed], []);
+        ServerViewModel rnd = Server("rd", ServerKind.RAndD, [unrezzed], []);
+        ServerViewModel remote = Server("remote-1", ServerKind.Remote, [], [Agenda("card:7")]);
+
+        string withCredits = LlmBoardText.Board(View(PlayerSide.Runner, [hq, rnd, remote], rig: [], corpScore: []));
+        Assert.Contains("HQ: ICE [Palisade] root []\r\n".Replace("\r\n", Environment.NewLine), withCredits, StringComparison.Ordinal);
+        Assert.Contains("R&D: ICE [Karuna (unrezzed)] root [] (unrezzed ICE may be rezzed)", withCredits, StringComparison.Ordinal);
+        Assert.Contains("Remote 1: ICE [] root [Send a Message (face down), 0 of 5 advancements] (undefended)", withCredits, StringComparison.Ordinal);
+
+        MatchViewModel brokeCorp = View(PlayerSide.Runner, [rnd], rig: [], corpScore: []) with { Corp = new("corp", PlayerSide.Corp, 0, 3, 0) };
+        string withoutCredits = LlmBoardText.Board(brokeCorp);
+        Assert.DoesNotContain("(unrezzed ICE may be rezzed)", withoutCredits, StringComparison.Ordinal);
+    }
+
     private static CardViewModel Card(string id, string title, string type) =>
         new(id, "00000", title, type, true, false, 0, null, null, null, null, [], "");
 
