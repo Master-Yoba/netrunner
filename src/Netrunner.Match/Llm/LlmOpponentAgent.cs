@@ -48,18 +48,20 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
 
     /// <summary>The LLM opponent for one seat, asking a model over an OpenAI-compatible chat.</summary>
     public static LlmOpponentAgent Create(PlayerSide side, FullMatchDefinition definition, ILlmChatClient client, LlmSampling sampling,
-        RulesIndex? rules = null, ModelDeciderSettings? settings = null, int? shortlist = null) =>
-        Create(side, definition, new ModelDecider(client, sampling, rules, settings), shortlist);
+        RulesIndex? rules = null, ModelDeciderSettings? settings = null, int? shortlist = null, bool askRunRezzes = false) =>
+        Create(side, definition, new ModelDecider(client, sampling, rules, settings), shortlist, askRunRezzes);
 
     /// <summary>The opponent for one seat around the standard heuristic of that seat (with its scores kept).</summary>
-    public static LlmOpponentAgent Create(PlayerSide side, FullMatchDefinition definition, IStrategicDecider decider, int? shortlist = null) =>
-        Wrap((OfflineAgent)RatingLadder.CreateAgent("standard", side, definition), definition, decider, shortlist);
+    public static LlmOpponentAgent Create(PlayerSide side, FullMatchDefinition definition, IStrategicDecider decider, int? shortlist = null,
+        bool askRunRezzes = false) =>
+        Wrap((OfflineAgent)RatingLadder.CreateAgent("standard", side, definition), definition, decider, shortlist, askRunRezzes);
 
     /// <summary>
     /// The opponent around a given bot, such as a player's opponent or one restored from a save: its configuration and
     /// state carry over to a copy that keeps its scores for the model.
     /// </summary>
-    public static LlmOpponentAgent Wrap(OfflineAgent bot, FullMatchDefinition definition, IStrategicDecider decider, int? shortlist = null)
+    public static LlmOpponentAgent Wrap(OfflineAgent bot, FullMatchDefinition definition, IStrategicDecider decider, int? shortlist = null,
+        bool askRunRezzes = false)
     {
         ArgumentNullException.ThrowIfNull(bot);
         ArgumentNullException.ThrowIfNull(definition);
@@ -67,7 +69,11 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
             new GatewayEvaluationCatalog(definition.Runtime, definition.Behavior), bot.Checkpoint, captureDiagnostics: true);
         // The match's own metadata: on an Elevation pool the Gateway data alone left Elevation cards untitled in the
         // LLM's views (bot loop 1: Sonnet named them by code).
-        return new LlmOpponentAgent(heuristic, decider, definition.Metadata, definition.Behavior) { Shortlist = shortlist };
+        return new LlmOpponentAgent(heuristic, decider, definition.Metadata, definition.Behavior)
+        {
+            Shortlist = shortlist,
+            AskRunRezzes = askRunRezzes,
+        };
     }
 
     public PlayerSide ControlledSide => _heuristic.ControlledSide;
@@ -85,6 +91,9 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
         init => _shortlist = value is null or >= 2 ? value : throw new ArgumentOutOfRangeException(nameof(value), "A shortlist needs at least 2 options.");
     }
 
+    /// <summary>When true, also asks the model on Corp run-timing windows where at least one rez action is legal.</summary>
+    public bool AskRunRezzes { get; init; }
+
     public List<LlmOpponentDecision> Decisions { get; } = [];
 
     /// <summary>Called with each decision as it is made (progress for a long run).</summary>
@@ -95,14 +104,22 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
         ArgumentNullException.ThrowIfNull(observation);
         ActionId advice = await _heuristic.ChooseActionAsync(observation, cancellationToken).ConfigureAwait(false);
         _advice = advice;
-        if (observation.Decision is not { Kind: DecisionKind.TurnAction } decision || observation.LegalActions.Count < 2) return advice;
+        bool isTurnAction = observation.Decision is { Kind: DecisionKind.TurnAction };
+        bool isRunRezCandidate = AskRunRezzes
+            && ControlledSide == PlayerSide.Corp
+            && observation.Decision is { Kind: DecisionKind.RunTiming }
+            && HasRezAction(observation.LegalActions);
+        if ((!isTurnAction && !isRunRezCandidate) || observation.LegalActions.Count < 2) return advice;
+        ObservationDecision decision = observation.Decision!;
 
         MatchViewModel view = ObservationViewMapper.Build(observation, _metadata, _behavior);
+        bool isRunRez = isRunRezCandidate && ShouldAskRunRez(view, observation.LegalActions, advice);
+        if (!isTurnAction && !isRunRez) return advice;
         Func<LegalAction?, string?> describe = HumanGameReview.Describer(view);
         IReadOnlyList<LegalAction> legal = observation.LegalActions;
         Dictionary<ActionId, AgentUtility> scores = _heuristic.LastEvaluation?.Candidates.ToDictionary(candidate => candidate.ActionId, candidate => candidate.Utility)
             ?? [];
-        IReadOnlyList<LegalAction> options = Shortlist is { } size && scores.Count == legal.Count ? Shortlisted(legal, scores, advice, size) : legal;
+        IReadOnlyList<LegalAction> options = Shortlist is { } size && scores.Count == legal.Count ? Shortlisted(legal, scores, advice, size, keepPass: isRunRez) : legal;
         if (options.Count < 2) return advice;
         int advised = options.ToList().FindIndex(action => action.Id == advice) + 1;
         ModelDecider? statefulDecider = _decider is ModelDecider { StatefulSession: true } modelDecider ? modelDecider : null;
@@ -113,7 +130,7 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
             _seenGeneration = statefulDecider.HistoryGeneration;
         }
         HashSet<string>? turnSeen = stateful ? new HashSet<string>(_seenCards, StringComparer.Ordinal) : null;
-        string request = Request(view, options, describe, scores, advised, stateful, turnSeen);
+        string request = Request(view, options, describe, scores, advised, stateful, turnSeen, isRunRez);
 
         var watch = Stopwatch.StartNew();
         StrategicVerdict verdict = statefulDecider is not null
@@ -124,7 +141,7 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
                 turnSeen = new HashSet<string>(StringComparer.Ordinal);
                 _seenCards.Clear();
                 _seenGeneration = statefulDecider.HistoryGeneration;
-                return Request(view, options, describe, scores, advised, stateful: true, turnSeen);
+                return Request(view, options, describe, scores, advised, stateful: true, turnSeen, isRunRez);
             }, cancellationToken).ConfigureAwait(false)
             : await _decider.DecideAsync(ControlledSide, request, options.Count, cancellationToken).ConfigureAwait(false);
         watch.Stop();
@@ -162,18 +179,51 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
         _advice = null;
     }
 
-    /// <summary>The heuristic's best <paramref name="size"/> options and its own choice, in the engine's order.</summary>
-    private static List<LegalAction> Shortlisted(IReadOnlyList<LegalAction> legal, Dictionary<ActionId, AgentUtility> scores, ActionId advice, int size)
+    /// <summary>The heuristic's best <paramref name="size"/> options, its own choice, and (for run-rez windows) PassPriority, in the engine's order.</summary>
+    private static List<LegalAction> Shortlisted(IReadOnlyList<LegalAction> legal, Dictionary<ActionId, AgentUtility> scores, ActionId advice, int size, bool keepPass)
     {
         HashSet<ActionId> best = [.. legal.OrderByDescending(action => scores[action.Id].Priority).ThenByDescending(action => scores[action.Id].Score)
             .Take(size).Select(action => action.Id), advice];
+        if (keepPass && legal.FirstOrDefault(action => action.Kind == ActionKind.PassPriority) is { } pass) best.Add(pass.Id);
         return [.. legal.Where(action => best.Contains(action.Id))];
+    }
+
+    private static bool HasRezAction(IReadOnlyList<LegalAction> legal) =>
+        legal.Any(action => action.Parameters is RezCardParameters or RunIceParameters);
+
+    /// <summary>
+    /// 3-part format-agnostic gate for Corp run-timing rez windows:
+    /// (1) the heuristic recommends a non-Pass action (so the model can veto bad rezzes/abilities),
+    /// (2) a legal rez targets the attacked server (approached ICE or attacked server root), or
+    /// (3) the run is in its single pre-breach window (covering cross-server reactive cards like Magistrate or Spin Doctor).
+    /// </summary>
+    private static bool ShouldAskRunRez(MatchViewModel view, IReadOnlyList<LegalAction> legal, ActionId advice)
+    {
+        if (legal.FirstOrDefault(action => action.Id == advice) is { Kind: not ActionKind.PassPriority }) return true;
+        if (view.Run is not { } run) return false;
+        ServerViewModel? attacked = view.Servers.FirstOrDefault(server => server.Id == run.AttackedServerId);
+        if (attacked is not null)
+        {
+            var attackedCards = new HashSet<string>(
+                attacked.Ice.Concat(attacked.Root).OfType<CardViewModel>().Select(card => card.Id),
+                StringComparer.Ordinal);
+            foreach (LegalAction action in legal)
+            {
+                if (action.Parameters is RunIceParameters) return true;
+                if (action.Parameters is RezCardParameters rez && attackedCards.Contains(rez.CardId.Value)) return true;
+            }
+            bool preBreach = attacked.Ice.Count == 0
+                ? run.Step == RunTimingStep.InitiationPaidWindow
+                : run.Step == RunTimingStep.AfterMovePaidWindow && run.CurrentIce is null;
+            if (preBreach) return true;
+        }
+        return false;
     }
 
     private static int Position(IReadOnlyList<LegalAction> legal, LegalAction action) => legal.ToList().IndexOf(action) + 1;
 
     private string Request(MatchViewModel view, IReadOnlyList<LegalAction> options, Func<LegalAction?, string?> describe,
-        Dictionary<ActionId, AgentUtility> scores, int advised, bool stateful, HashSet<string>? turnSeen)
+        Dictionary<ActionId, AgentUtility> scores, int advised, bool stateful, HashSet<string>? turnSeen, bool isRunRez)
     {
         var text = new StringBuilder();
         text.Append(LlmBoardText.Board(view, _behavior));
@@ -192,7 +242,9 @@ public sealed class LlmOpponentAgent : IAgentLifecycle
                 text.AppendLine(CultureInfo.InvariantCulture, $"- turn {turn}: {choice}{(reason.Length > 0 ? $" ({reason})" : "")}");
         }
         text.AppendLine();
-        text.AppendLine("Your options now (the heuristic's score and reason in brackets):");
+        text.AppendLine(isRunRez
+            ? "Corp rez window during a run (you may rez to defend/tax, or pass to save credits and bluff; heuristic score and reason in brackets):"
+            : "Your options now (the heuristic's score and reason in brackets):");
         for (int index = 0; index < options.Count; index++)
         {
             string score = scores.TryGetValue(options[index].Id, out AgentUtility? utility) ? $" [{utility.Score}: {utility.Reason}]" : "";
