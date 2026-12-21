@@ -1,5 +1,7 @@
 # Netrunner Solo
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 An offline-first, desktop solo implementation of current Null Signal Games
 Netrunner. The rules engine is deterministic and UI-independent; Godot is a
 presentation client, and every human or AI player acts through the same legal
@@ -7,9 +9,11 @@ action boundary.
 
 The product definition is in [the PRD](docs/netrunner_solo_prd_v0.2.md). The
 milestones M0 to M5 (the engine, System Gateway, the client and offline solo play),
-the post-M5 improvement waves and the Elevation and Vantage Point card sets are
-complete; their plans and records are in [`docs/history/`](docs/history/). Current
-work follows [the bot plan](docs/BOT_PLAN.md). [The docs index](docs/README.md)
+the post-M5 improvement waves, the Elevation and Vantage Point card sets, and the
+bot development track (frozen at Corp v35 and Runner v37) are complete; their plans
+and records are in [`docs/history/`](docs/history/). Ongoing bot maintenance follows
+[the bot plan](docs/BOT_PLAN.md), and future card sets follow
+[the new card set playbook](docs/NEW_CARD_SET_PLAYBOOK.md). [The docs index](docs/README.md)
 lists the current documents.
 
 ## Current state

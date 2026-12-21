@@ -1,0 +1,29 @@
+# Normalize all text files to LF in the repository and on checkout. The
+# .editorconfig requires LF for source, JSON, YAML, Markdown and Godot
+# resources; build steps hash raw data-file bytes, and the shell scripts are
+# executed by bash, so CRLF checkouts on Windows would break both.
+* text=auto eol=lf
+
+# Explicit binary types (detected by content otherwise; listed for clarity).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.mp4 binary
+*.mov binary
+*.pdf binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.exe binary
+*.dll binary
+*.pdb binary

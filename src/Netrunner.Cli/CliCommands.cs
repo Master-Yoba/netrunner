@@ -142,6 +142,11 @@ public static partial class CliCommands
             return RunAiBelief(args, output, error);
         }
 
+        if (args.Length > 0 && args[0] == "ai-fresh-remote")
+        {
+            return RunAiFreshRemote(args, output, error);
+        }
+
         if (args.Length > 0 && args[0] == "ai-offers")
         {
             return RunAiOffers(args, output, error);
@@ -308,13 +313,15 @@ public static partial class CliCommands
             + "ai-ladder-diff <games-dir> --baseline E --candidate E [--workers N] [--top N] [--examples N] [--reasons] | "
             + "ai-offers <games-dir> [--entrant E] [--workers N] [--json] | "
             + "ai-belief <games-dir> [--games N] [--json] | "
+            + "ai-fresh-remote <games-dir> [--workers 1..64] [--examples N] [--json] | "
             + "card-vocabulary [--json] | "
             + "ai-codex-play --output new-dir [--side corp|runner|both] [--games N] [--seed S] [--model gpt-6.1-sol] [--print-deals] [--print-prompt corp|runner] | ai-mcp-game --content ID --side corp|runner --output new-dir | "
             + "ai-codex-review <games-dir> --side corp|runner --output new-dir [--game ID]... [--games N] [--model gpt-6.1-sol] [--reasoning low|medium|high] | "
             + "ai-llm-play --output new-dir [--side corp|runner|both] [--games N] [--seed S] [--opponent ENTRANT] [--reasoning low|medium|high] [--model NAME] | "
             + "ai-llm-review <games-dir> --side corp|runner --output new-dir [--entrant NAME] [--game ID]... [--games N] [--skip N] [--temperature T] [--reasoning low|medium|high] [--min-tool-calls N] [--check] [--model NAME] [--logs-only] | "
-            + "ai-ladder [--content developer|official] [--entrants random,contract,easy,standard] [--seeds-per-pairing N] "
-            + "[--seed <unsigned-integer>] [--bootstrap N] [--action-cap N] [--workers 1..64] [--verify-replays-every N] [--output <new directory>] [--json] | "
+            + "ai-ladder [--content developer|official] [--entrants random,contract,easy,standard] [--seeds-per-pairing N | --deals N] "
+            + "[--seed <unsigned-integer>] [--bootstrap N] [--action-cap N] [--workers 1..64] [--verify-replays-every N] [--output <new directory>] [--json] "
+            + "[--side corp|runner] [--target METRIC[:higher|:lower]]... [--guard METRIC=TOLERANCE[:higher|:lower]]... | "
             + "playtest-summary <session-directory|zip> | "
             + "ai-selfplay --content <corp~runner> --seed <n> [--corp <entrant>] [--runner <entrant>] --output <new dir> | "
             + "ai-review <session-directory> [--profile standard|easy] [--side corp|runner] [--all] [--output <new file>] [--json] | "

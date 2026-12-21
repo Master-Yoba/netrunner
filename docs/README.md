@@ -6,18 +6,22 @@ records are kept unchanged in [`history/`](history/) as design history and evide
 ## Product and plans
 
 - [Product requirements (PRD v0.2)](netrunner_solo_prd_v0.2.md)
-- [Bot plan](BOT_PLAN.md): where the AI opponents are, how they are improved and measured, and the next steps. Its
-  [evidence record](BOT_VERSIONS.md) holds every policy version's numbers.
+- [Bot plan](BOT_PLAN.md): concluded (maintenance mode, frozen defaults Corp v35 and Runner v37), measurement tools, and
+  verification tiers. Its [evidence record](BOT_VERSIONS.md) holds every policy version's numbers.
+- [New card set playbook](NEW_CARD_SET_PLAYBOOK.md): how to add future card sets and maintain bot competence after the
+  bot plan concludes.
 - [Strategy fundamentals](STRATEGY_FUNDAMENTALS.md): how to play either side, as rules with IDs, for the heuristic
   track.
-- The Core Battle Box matchup notes: [PT Untaian Shell Game](MATCHUP_PT_UNTAIAN.md),
+- The Core Battle Box matchup notes (frozen reference): [PT Untaian Shell Game](MATCHUP_PT_UNTAIAN.md),
   [Zwicky Supermodernism](MATCHUP_ZWICKY.md), [LEO Glacier](MATCHUP_LEO.md) and [Nebula Fast Advance](MATCHUP_NEBULA.md).
-- [What chiriboga's opponent AI offers us](CHIRIBOGA_NOTES.md): another Netrunner client's AI roadmap, read on 12 and
-  19 October 2026, and the ideas the bot plan borrows from it.
+- [What chiriboga's opponent AI offers us](CHIRIBOGA_NOTES.md): closed reference note (read 12 Oct, 19 Oct, and
+  13 Dec 2026, covering chiriboga's activity until it stalled in early November 2026) and the lessons folded into the
+  final bot plan.
 
 ## Reference and how-to
 
 - [AI benchmarks](M5_BENCHMARKS.md): `ai-benchmark`, `ai-tactics` and their reports
+- [The local LLM opponent](LLM_OPPONENT.md): `ai-llm-play`, its player-facing settings and the sweeps that chose them
 - [Developer engine sessions](M5_DEVELOPER.md): `make play-dev` and the developer tools
 - [Solo saves](M5_SAVES.md): the save format, formats in saves and policy recovery
 - [Session diagnostics](SESSION_DIAGNOSTICS.md): recoverable playtest sessions and what `ai-review` reads
@@ -35,6 +39,7 @@ records are kept unchanged in [`history/`](history/) as design history and evide
     [progress](history/ELEVATION_PROGRESS.md);
   - System Gateway: its [primitive audit](history/M4_PRIMITIVES.md).
 - **The bots:**
+  - the final heuristic [bot plan (N1–N5)](history/BOT_PLAN_HEURISTIC_FINAL.md);
   - the search-first [bot plan](history/BOT_PLAN_SEARCH_FIRST.md) and its [steps](history/BOT_PLAN_STEPS.md);
   - the AI opponent plan it replaced ([AI_OPPONENT_PLAN](history/AI_OPPONENT_PLAN.md));
   - the LLM bot loops: the [improvement plan](history/BOT_IMPROVEMENT_PLAN.md), the

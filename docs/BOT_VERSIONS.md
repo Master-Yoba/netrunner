@@ -5,6 +5,17 @@ the reference costs every step is budgeted against. The entries up to 15 October
 ([history/BOT_PLAN_SEARCH_FIRST.md](history/BOT_PLAN_SEARCH_FIRST.md)) and its steps
 ([history/BOT_PLAN_STEPS.md](history/BOT_PLAN_STEPS.md)); "plan section N" in them means that plan.
 
+## Current state (at a glance)
+
+Updated 13 December 2026 (full history below; newest entries are at the bottom of this file):
+
+- **Default policies (frozen):** Corp **v35**, Runner **v37**.
+- **Live constructible versions:** Corp v31, v34, v35; Runner v27, v28, v30, v32, v35, v37 (unshipped v38/v39
+  candidates were pruned while keeping their records below).
+- **Target pool:** Startup 2026 (`--content startup-2026`); harm guards on Core Battle Box and System Gateway.
+- **Status:** [BOT_PLAN.md](BOT_PLAN.md) **concluded** on 13 December 2026 (N1–N5 complete); bot development is in
+  maintenance mode. Future card sets follow [NEW_CARD_SET_PLAYBOOK.md](NEW_CARD_SET_PLAYBOOK.md).
+
 ## Reference costs
 
 ### S0.1: one ladder game and one planner decision (4 October 2026)
@@ -2697,3 +2708,165 @@ tests and fixtures, after chiriboga's rule that a failed idea's code goes and it
 records above stand. The live versions are Corp v31 and v34, and Runner v27, v28, v30, v32, v35 and v37; their games are
 unchanged. The heuristic track pauses here for the Vantage Point card set (the search-first plan, section 10.4). It
 resumes under [the bot plan](BOT_PLAN.md)'s next steps (19 October 2026).
+
+## N1: Startup 2026 baseline and Runner fresh-remote audit (13 December 2026)
+
+**Tooling changes:**
+- `ai-ladder --entrants` now accepts a single entrant for self-play baselines (rejecting `--stop-when-clear` with
+  fewer than two entrants).
+- Added read-only `ai-fresh-remote <games-dir>` (`RunnerFreshRemoteAudit`) to measure how often the Runner checks a
+  fresh, unadvanced face-down remote install on the immediately following Runner turn (catching basic runs, run events,
+  and abilities; splitting bare vs. iced and public-info affordable with grip ≥ 3).
+
+**Baseline run:** `ai-ladder --content startup-2026 --entrants standard --deals 400 --seed 1 --workers 12 --verify-replays-every 8`
+(Corp v34 vs. Runner v37, official content `236140cf`, pool `startup-2026-v1`):
+- **Overall:** 400 games, 0 capped, 0 errors; Corp **53.0%**, Runner **47.0%** (2m37s).
+- **Per-deck win rates:**
+  - Corp: `startup-precision-design-campaigns` 85.2% (54), `startup-zwicky-measured-response` 72.9% (48),
+    `startup-reality-plus-tags` 70.8% (48), `startup-built-to-last` 56.2% (48), `startup-melies-u` 44.2% (52),
+    `startup-editorial-tempo` 35.4% (48), `startup-au-co-upgrades` 33.3% (48), `startup-leo-glacier` 25.9% (54).
+  - Runner: `startup-zahya-runs` 61.2% (67), `startup-muslihat-clean-getaway` 50.7% (67),
+    `startup-loup-cookbook` 43.3% (67), `startup-tao-overlap` 42.4% (66), `startup-magdalene` 42.4% (66),
+    `startup-ryo-chain-reaction` 41.8% (67).
+- **Oddity lints (`ai-lint`, 400 games, 4,283 findings):**
+  - Top Corp leaks: `agenda-stolen-from-remote` **0.658/game** (263 in 184/400), `central-open-remotes-grow` 0.218/game,
+    `advanceable-ice-idle` 0.200/game, `agenda-unprotected-at-turn-end` 0.188/game, `draw-into-hq-flood` 0.110/game.
+  - Top Runner leaks: `runner-runs-on-thin-grip` 3.972/game, `runner-ends-turn-tagged` 2.460/game,
+    `remote-scored-uncontested` 1.402/game, `runner-banks-credits` 1.028/game, `runner-flatlined` 0.115/game (46/400).
+- **Belief (`ai-belief`, 20,439 slots):** above prior on every tier — Easy log-loss 3.642 (prior 3.826), top-1 9%
+  (prior 2%); Standard 3.448 (prior 3.826), top-1 15% (prior 2%); Hard 1.736 (prior 1.837), top-1 29% (prior 22%).
+- **Misplay sweep (`ai-offers`, 0% taken on high-offer cards):** confirms `Plutus` (never rezzed), `Idiosyncresis`
+  (never rezzed/advanced), and `Syailendra` (never advanced), and adds three Runner cards for N4: `Conduit` (0%
+  installed across Loup, Magdalene, Zahya), `“Knickknack” O’Brian` (0% in Magdalene, 12.4/game), and `Rent Rioters`
+  (0% in Ryo, 17.4/game).
+
+**Runner fresh-remote audit (`ai-fresh-remote`, Chiriboga T2 check):**
+- **Overall:** 2,084 fresh unadvanced face-down remote opportunities across 400 games; **1,086 checked (52.1%)**; 752
+  agendas, 243 checked, 115 stolen.
+- **Bare remotes (0 ICE):** all 513/790 (**64.9%**); affordable (grip ≥ 3) **400/573 (69.8%)**.
+- **Iced remotes (1+ ICE):** all 573/1,294 (**44.3%**); affordable (grip ≥ 3) **376/626 (60.1%)**.
+- **Per Runner deck (affordable check rate):** Ryo 71.2% (136/191), Muslihat 70.0% (168/240), Zahya 66.0% (128/194),
+  Loup 65.5% (144/220), Tao 58.4% (104/178), Magdalene 54.5% (96/176).
+- **Verdict:** Runner v37 does **not** have chiriboga's T2 blind spot (69.8% affordable bare check rate vs. chiriboga's
+  ~10–20%). No Runner T2 fix is needed; Startup 2026 ladders are safe to judge Corp N3 changes.
+
+## N2: Paired target metric and guards on `ai-ladder` (13 December 2026)
+
+**Tooling only; no bot behaviour change.**
+- Added `LadderMetrics` (`src/Netrunner.Match/LadderMetrics.cs`) and `RatingLadder.EvaluateGate`
+  (`src/Netrunner.Match/RatingLadder.Gate.cs`), wired into `ai-ladder` via `--side corp|runner`,
+  `--target <metric>[:higher|:lower]`, and `--guard <metric>=<tolerance>[:higher|:lower]`.
+- Metrics: `score`, separate `hq-steals`, `rd-steals`, `remote-steals`, `archives-steals`, `central-steals`,
+  `agendas-scored` (Corp score-zone transitions), `turns`, `lint:<oddity-lint-id>`, and `use:<card-title>`.
+- Requires `--deals` and two entrants; resamples per-deal paired differences with the same deterministic bootstrap as
+  `ComparePaired`. Targets require the 95% interval to clear zero in the improvement direction with ≥ 1 changed deal;
+  guards require the 95% interval not to regress past `tolerance`. Zero cost when no `--target`/`--guard` is passed.
+- Verified with 17 unit tests (`LadderMetricsTests`), 205 CLI tests (`AiLadderCommandTests`), and a 12-deal Startup 2026
+  official smoke run (`easy,standard --side corp --target score --guard rd-steals=0.5 --guard hq-steals=0.5
+  --guard lint:agenda-stolen-from-remote=0.5`: 48 games, 0 errors, exact agreement with `ComparePaired`).
+
+## N3: Corp v35 (marginal ICE + stateless scoring plan, and surgical rez-readiness) — not shipped (13 December 2026)
+
+**Goal:** reduce `agenda-stolen-from-remote` (0.658/game on Startup 2026) without losing Elo, starving R&D or HQ, or
+slowing Corp scoring tempo.
+
+**Declared N2 gate (Startup 2026, 400 deals = 1,600 games per run, `--side corp`):**
+- Target: `lint:agenda-stolen-from-remote:lower`
+- Guards: `score=0.05`, `rd-steals=0.25`, `hq-steals=0.25`, `agendas-scored=0.20`
+
+**Candidates tested against Corp v34 (`standard` vs. `standard-c35`, 0 capped, 0 errors across all runs):**
+
+| Variant (seed) | Deals | `agenda-stolen-from-remote` | `score` | `rd-steals` | `hq-steals` | `agendas-scored` | Gate |
+|---|---:|---|---|---|---|---|---|
+| I2+I10 v2: R&D=1.0, Protect=320 (seed 101) | 400 | **−0.123 [−0.258, −0.005] pass** | +0.015 [−0.043, +0.063] pass | +0.068 [−0.123, +0.263] **fail** | −0.028 [−0.230, +0.168] pass | +0.070 [−0.095, +0.220] pass | **fail** |
+| I2+I10 v3: R&D=1.35, Protect=260 (seed 202) | 400 | −0.038 [−0.133, +0.083] **fail** | +0.015 [−0.040, +0.063] pass | **−0.213 [−0.410, −0.017] pass** | +0.125 [−0.128, +0.355] **fail** | −0.055 [−0.213, +0.150] **fail** | **fail** |
+| I2+I10 v4: R&D=1.15, Protect=300, HQ≥0.5 (seed 303) | 400 | −0.110 [−0.205, +0.003] **fail** | −0.013 [−0.073, +0.040] **fail** | +0.033 [−0.198, +0.228] pass | +0.040 [−0.160, +0.230] pass | +0.050 [−0.113, +0.204] pass | **fail** |
+| Surgical: affordable-rez readiness + occupied-remote protection (seed 404) | 400 | **−0.135 [−0.190, −0.085] pass** | +0.003 [−0.028, +0.033] pass | +0.048 [−0.058, +0.148] pass | **+0.155 [+0.050, +0.288] fail** | +0.030 [−0.043, +0.100] pass | **fail** |
+
+**What the 6,400 games showed:**
+- The split N2 guards (`hq-steals` and `rd-steals`) worked as intended. In the full I2+I10 bundle, shifting ICE toward
+  remotes reduced remote steals (`−0.123`) while nudging R&D steals past guard (`+0.068`, upper `+0.263`); shifting
+  weight back toward R&D cut R&D steals (`−0.213`) at the cost of remotes and HQ; the midpoint was level (`−0.013`
+  score).
+- Isolating only the affordable-rez readiness gate + occupied-remote protection cut `agenda-stolen-from-remote` sharply
+  (`−0.135 [−0.190, −0.085]`, 79 changed deals) with zero R&D harm and level win rate (`+0.003 [−0.028, +0.033]`), but
+  shifted almost the exact same agenda points into HQ (`hq-steals +0.155 [+0.050, +0.288]`). Holding agendas out of
+  remotes when the Corp is already credit-starved transfers the leak into HQ rather than winning more games.
+
+**Disposition:** **not shipped.** Per our failed-gate rule, the unshipped `CorpHeuristicPolicy.V35` / `standard-c35` code
+and tests were removed while keeping this record. The default remains **Corp v34**.
+
+## N4: Unused cards from the Startup 2026 sweep — Corp v35 shipped, Runner v38 not shipped (13 December 2026)
+
+### Corp v35 (`Syailendra` + `Plutus`) — shipped (new Corp default)
+
+**Changes (`CorpHeuristicPolicy.Development.cs`):**
+- `AdvanceIceV11` now reads trigger-based `SourceAdvancementAtLeast` thresholds (handling `Syailendra`'s 3-counter
+  encounter trigger) in addition to `ValueModifiers`.
+- `Rez` now values `TurnBegin` Archives-transaction replay assets (`Plutus`) as turn-income assets (`perTurn = 3`,
+  waiting for the end of the Runner's turn) when Archives holds ≥ 2 transaction operations and HQ holds ≥ 3 non-agenda
+  cards to pay the trash-3 rez cost safely.
+
+**Declared N2 gate (Startup 2026, 400 deals = 1,600 games, seed 1, `--side corp`, 0 capped, 0 errors):**
+- `use:Syailendra`: **0.1075 → 0.4200 (`+0.3125 [+0.2124, +0.4557]`, 34 changed deals, pass)**
+- `use:Plutus`: **0.0000 → 0.0625 (`+0.0625 [+0.0125, +0.1201]`, 6 changed deals, pass)**
+- `score` (guard `0.04`): **0.5300 → 0.5300 (`0.0000 [-0.0200, +0.0175]`, 41 changed deals, pass)**
+
+**Harm guards (240 deals = 960 games each, seed 1, `--side corp`, `--guard score=0.04`, 0 capped, 0 errors):**
+- Core Battle Box (`gateway-elevation`): **0.5708 → 0.5708 (`0.0000 [-0.0208, +0.0208]`, 17 changed deals, pass)**
+- System Gateway (`gateway`): **0.5500 → 0.5500 (`0.0000 [0.0000, 0.0000]`, 0 changed deals, pass)**
+
+**Budget-scaling ladder & anchors (Corp v35 + Runner v37 defaults, 0 capped, 0 errors):**
+- Budget-scaling (`startup-2026`, `standard-x4` − `standard-x1`, 240 deals = 960 games, seed 1): Corp **+53 Elo [19, 87]**
+  (`+0.0813 [+0.0291, +0.1313]`, `separated=true`), Runner **+20 Elo [−18, 58]** (`+0.0313 [−0.0230, +0.0750]`).
+- Anchors (`gateway-elevation`, `standard` − `standard-m5`, stopped clear at 48 deals = 192 games, seed 1): Corp
+  **+181 Elo [99, 269]** (`+0.1979 [+0.1143, +0.2813]`, `separated=true`), Runner **+385 Elo [315, 484]**
+  (`+0.4479 [+0.3646, +0.5625]`, `separated=true`).
+
+**Disposition:** **shipped.** `CorpHeuristicPolicy.PolicyVersion` promoted to **V35** (`standard-c35`).
+
+### Runner v38 (`Conduit` + `Rent Rioters` + `“Knickknack” O’Brian`) — not shipped (pruned)
+
+**Changes tested:** installing multi-access `StartRun` programs (`Conduit`, +320), click-to-cash-out economy resources
+(`Rent Rioters`, `(payout - clickCost) * 45`), and `RunBegan` draw+credit resources (`“Knickknack” O’Brian`, +200).
+
+**Declared N2 gate (Startup 2026, 400 deals = 1,600 games, seed 1, `--side runner`, 0 capped, 0 errors):**
+- `use:Conduit`: **0.1600 → 0.5625 (`+0.4025 [+0.2620, +0.6058]`, 69 changed deals, pass)**
+- `use:Rent Rioters`: **0.0075 → 0.3175 (`+0.3100 [+0.2225, +0.4126]`, 45 changed deals, pass)**
+- `score` (guard `0.04`): **0.4700 → 0.4325 (`-0.0375 [-0.0701, -0.0025]`, 151 changed deals, fail)**
+
+**Disposition:** **not shipped.** Spending 3–4 credits installing those cards lost `-3.75%` Runner win rate; code
+pruned per our failed-gate rule. Default Runner remains **v37**.
+
+## N5: Conclusion gate and policy freeze (13 December 2026)
+
+Final full verification on the frozen default policies (**Corp v35** + **Runner v37**):
+
+- **Startup 2026 tier ladder (`random,contract,easy,standard`, 96 deals = 1,536 games, seed 1, 4 capped, 0 errors):**
+  - Corp: `random (0)` < `contract (+65 [24, 108])` < `easy (+392 [359, 436])` < `standard (+514 [469, 563])` —
+    `separated=true`.
+  - Runner: `random (0)`, `contract (−17 [−54, 19])` < `easy (+290 [248, 328])` < `standard (+351 [316, 393])` —
+    `easy < standard` separated (`+61 [22, 101]`).
+- **Startup 2026 `standard` vs. `hard` (96 deals = 384 games, seed 1, 0 capped, 0 errors):**
+  - Corp: `hard − standard = +27 Elo [−24, 70]` (`+0.0417 [−0.0365, +0.1043]`).
+  - Runner: `hard − standard = +74 Elo [20, 130]` (`+0.1146 [+0.0103, +0.2033]`, `separated=true`).
+- **Budget-scaling & anchors (recorded in N4 on the same frozen defaults):**
+  - Startup 2026 `standard-x4 − standard-x1` (240 deals / 960 games): Corp **+53 Elo [19, 87]** (`separated=true`),
+    Runner **+20 Elo [−18, 58]**.
+  - Core Battle Box anchors `standard − standard-m5` (48 deals / 192 games): Corp **+181 Elo [99, 269]**, Runner
+    **+385 Elo [315, 484]**.
+- **Harm guards (recorded in N4 on the same frozen defaults):** Core Battle Box `0.0000 [−0.0208, +0.0208]` (240 deals /
+  960 games); System Gateway `0.0000 [0.0000, 0.0000]` (240 deals / 960 games).
+- **Belief (`ai-belief` on Startup 2026 `hard-games`, 20,991 slots):** above prior on every tier — Easy log-loss `3.628`
+  (prior `3.820`), top-1 `9%` (prior `2%`); Standard `3.450` (prior `3.820`), top-1 `15%` (prior `2%`); Hard `1.734`
+  (prior `1.830`), top-1 `29%` (prior `22%`).
+- **Puzzles (`ai-puzzles`):** `gateway-elevation` **28/29**, `nsg-core-sets` **5/5**.
+- **Per-slice fuzz (`--games-per-pairing 8 --verify-replays-every 8 --workers 12`):**
+  - `startup-2026`: **1,152/1,152 Terminal**, **144/144 replays verified**, 0 errors.
+  - `gateway-elevation`: **288/288 Terminal**, **36/36 replays verified**, 0 errors.
+- **Headless test suites & performance:** `PolicyPerformanceTests` **2/2**, `Netrunner.Core.Tests` **846/846**,
+  `Netrunner.Cards.Tests` **766/766**, `Netrunner.AI.Tests` **187/187**, `Netrunner.Cli.Tests` **206/206**.
+
+**Conclusion:** Bot development and research are **concluded**. Defaults are frozen at **Corp v35** and **Runner v37**,
+the finished N1–N5 plan is archived in [history/BOT_PLAN_HEURISTIC_FINAL.md](history/BOT_PLAN_HEURISTIC_FINAL.md), and
+future bot work follows [NEW_CARD_SET_PLAYBOOK.md](NEW_CARD_SET_PLAYBOOK.md) in maintenance mode.

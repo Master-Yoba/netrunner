@@ -422,7 +422,7 @@ public static class MatchRequestJson
         }
 
         stream.WriteByte((byte)'\n');
-        return Encoding.UTF8.GetString(stream.ToArray());
+        return Encoding.UTF8.GetString(LfNewLines.Normalize(stream.ToArray()));
     }
 
     private static MatchRequest Parse(JsonElement root)
