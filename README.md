@@ -1,5 +1,7 @@
 # Netrunner Solo
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 An offline-first, desktop solo implementation of current Null Signal Games
 Netrunner. The rules engine is deterministic and UI-independent; Godot is a
 presentation client, and every human or AI player acts through the same legal
